@@ -37,8 +37,19 @@ number, so an older client can authenticate the update notice. Roll back
 listings by publishing the corrected entry set with a higher sequence.
 For delisting, maintainers can add `revocations/<app-hash>.json` on `main`.
 The presence of the file excludes the ID from the next index and stops
-new submissions for it. Keep the original record or its history to verify
-publisher identity during recovery.
+new submissions for it. Keep the original record and its history.
+
+## Publisher recovery and ownership
+
+An app ID is permanently bound to its namespace and signing key in this
+format. Recover a lost signing key from a backup and recover GitHub access
+through GitHub before submitting updates. A team handover can preserve the
+same app ID only if the existing namespace and key remain under authorized
+control. If the key is compromised, ask the maintainers to delist the app.
+If the key is lost without a backup or the publisher namespace changes,
+publish under a new ID with a new key. Users install that app separately.
+Core enforces the original publisher on installed apps and when reusing
+retained data, so editing the catalog alone cannot transfer either.
 
 Catalog CI validates metadata and publisher proof without downloading an
 app's payload. Snap Core verifies the actual package when a user downloads
