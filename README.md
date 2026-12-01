@@ -4,7 +4,8 @@ This repository holds app listings for the Snap Core marketplace. Publishers
 host their signed packages. The catalog release contains the signed index
 Snap Core uses for discovery.
 
-- [Publish an app](docs/publish.md)
+- [Build and publish an app](docs/publish.md)
+- [App API 1](docs/sdk/v1.md)
 - [Catalog operations and sparse checkout](docs/operations.md)
 - [Report a catalog listing](https://github.com/coldfeudal/snap-core-apps/issues/new?template=catalog-report.yml)
 - [Project map](PROJECT_MAP.md)

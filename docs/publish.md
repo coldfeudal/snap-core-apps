@@ -1,26 +1,72 @@
-# Publish a Snap Core app
+# Build and publish a Snap Core app
 
-1. Make a directory with `snapp.json`, an HTML entry point and local
-   assets. Set `schemaVersion` to `1`, `coreApi` to `{"min":1,"max":1}`,
-   and list any requested `notifications` or `alerts` capabilities.
-   Use an app ID prefixed by your lowercase GitHub username and a hyphen.
-   Use a numeric three-part version such as `1.0.0`.
-   The packer also accepts `snap.json` in older projects. Keep one manifest.
-2. With Node.js, run `node scripts/pack-app.mjs keygen publisher.pem`
-   once, then `node scripts/pack-app.mjs build examples/timer publisher.pem timer.snapp`.
-   Copy the example and change its app ID for your own submission. Use that
-   same key for each later version. Keep a backup of the private key outside Git.
-3. Host the resulting `.snapp` at a pinned GitHub commit, in a GitHub Release
+## Run the timer locally
+
+Use an installed or development build of Snap Core with App API 1, plus
+Node.js 22.12 or later. Run these commands from the catalog checkout.
+Generate the key once and keep it outside the catalog and app directories.
+
+```sh
+node scripts/pack-app.mjs keygen ../publisher.pem
+node scripts/pack-app.mjs build examples/timer ../publisher.pem ../timer.snapp
+node scripts/pack-app.mjs inspect ../timer.snapp
+```
+
+In Snap Core, open **Установить из файла**, choose `timer.snapp`, review the
+publisher and permissions, then open the installed timer. Press **Start five-second timer**.
+With the notification grant, a card appears when the timer ends. Repeat with
+the grant disabled from the app's settings to test its fallback message.
+
+## Develop an app
+
+Copy [the runnable timer](../examples/timer/) to a project of your own. The
+app root contains `snapp.json`, the entry HTML file and bundled assets.
+Use separate files for scripts and styles and bundle dependencies to local
+assets. API 1 runs the app in a sandboxed web window with its own origin.
+Scripts can call the [App API 1 reference](sdk/v1.md) through
+`window.snapApp`. Copy the [standalone declarations](sdk/v1.d.ts) into a
+TypeScript or checked JavaScript project for editor completion.
+
+Set `schemaVersion` to `1`, `coreApi` to `{"min":1,"max":1}`, and
+`entry` to a relative HTML path like `index.html`. Use a numeric three-part
+version such as `1.0.0`. Public app IDs start with the publisher's lowercase
+GitHub username followed by a hyphen, for example `example-timer`. List the
+optional capabilities you use in `capabilities` or use `[]` for none. The
+packer supports the legacy filename `snap.json` when `snapp.json` is absent.
+
+`notifications` enables desktop notification cards. `alerts` enables a
+Core-owned message dialog. At install, the user chooses which declared
+permissions to grant. From an app action, call
+`window.snapApp.requestPermission(capability)` when the feature needs a
+grant. Core supports a persistent grant, a grant until the main app window
+closes, and denial. Handle denial in the app. Sending notifications requires
+a grant even after the diagnostic validation call succeeds.
+
+For private persistent settings, use `window.snapApp.data`. This stores
+strings and supports up to 128 keys per app, with up to 1 MiB per value.
+Keys contain lowercase letters, digits, underscores or hyphens, start with
+a letter or digit, and contain at most 63 characters. The user can keep or
+delete app data when uninstalling.
+
+For each local iteration, rebuild the web assets, increase the package
+version and rebuild with the same signing key. Install the new package
+through **Установить из файла**. Replacing an installed app with changed
+bytes requires a newer version. Use the same ID and signing key to retain
+private data across updates. A dedicated hot-reload mode is planned.
+
+## Publish a listing
+
+1. Host the signed `.snapp` at a pinned GitHub commit, in a GitHub Release
    (a separate binaries repository is fine), or at an HTTPS endpoint using
    the default port. Snap Core asks the user before contacting a publisher site.
-4. Create an entry such as the one below. Get the publisher fingerprint,
+2. Create an entry such as the one below. Get the publisher fingerprint,
    hash and byte count with `node scripts/pack-app.mjs inspect timer.snapp`. Run
    `node scripts/catalog.mjs attest entry.json publisher.pem`. Save stdout as
    UTF-8 at the path printed on stderr, then submit that one file through a PR.
    If `main` advances while the request is being checked, update your branch
    from `main` and push to retry. An accepted PR closes and its workflow links
    the commit containing the record.
-5. To publish an update, repeat with the same app ID, GitHub account and
+3. To publish an update, repeat with the same app ID, GitHub account and
    publisher key. Increment the version and replace that same record.
 
 ```json
@@ -76,7 +122,6 @@ or contain up to 20 versions in descending order, ending at the earliest
 release you want to show. The newest note can describe the listed version
 or an older one.
 
-Run your local package through **Установить из файла** in Snap Core before
-submitting it. Verify the app works with permissions denied and requests
-each capability only when needed. Use GitHub Issues to report abusive
-listings, transfer or key-recovery requests.
+Run your local package in Snap Core before submitting it. See
+[catalog operations](operations.md#reports-delisting-and-recovery) for
+listing reports and publisher recovery.

@@ -8,6 +8,9 @@
 - `docs/`
   - `publish.md` — App authors' package and submission guide.
   - `operations.md` — Feed trust, activation, sparse checkout and catalog recovery.
+  - `sdk/` — Versioned references and standalone type declarations generated from the Core app bridge.
+    - `v1.d.ts`
+    - `v1.md`
 - `entries/<prefix>/<sha256>.json` — Signed records grouped by the first byte of the app ID hash.
 - `revocations/<sha256>.json` — Maintainer-controlled delisting markers.
 - `examples/timer/` — Minimal notification-capable sandboxed app with an HTML view, script and manifest.
