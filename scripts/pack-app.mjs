@@ -20,6 +20,9 @@ function boundedText(value, limit) {
 function validAppId(id) {
   return typeof id === "string" && id.length <= 63 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id) && id !== "localhost" && !id.endsWith("-localhost") && !Object.hasOwn(Object.prototype, id);
 }
+function validAppVersion(version) {
+  return typeof version === "string" && version.length <= 32 && /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version);
+}
 function parseManifest(value) {
   if (!record(value) || !keys(value, [
     "schemaVersion",
@@ -41,7 +44,7 @@ function parseManifest(value) {
     requiredCapabilities
   } = value;
   if (!validAppId(id)) throw new Error("Invalid app ID");
-  if (!boundedText(name, 80) || typeof version !== "string" || version.length > 32 || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version)) throw new Error("Invalid app name or version");
+  if (!boundedText(name, 80) || !validAppVersion(version)) throw new Error("Invalid app name or version");
   if (typeof entry !== "string" || entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(entry)) throw new Error("Invalid app entry");
   if (!record(coreApi) || !keys(coreApi, [
     "min",

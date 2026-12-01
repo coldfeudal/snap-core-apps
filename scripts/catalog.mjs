@@ -26,6 +26,9 @@ function boundedText(value, limit) {
 function validAppId(id) {
   return typeof id === "string" && id.length <= 63 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id) && id !== "localhost" && !id.endsWith("-localhost") && !Object.hasOwn(Object.prototype, id);
 }
+function validAppVersion(version) {
+  return typeof version === "string" && version.length <= 32 && /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version);
+}
 function parseManifest(value) {
   if (!record(value) || !keys(value, [
     "schemaVersion",
@@ -47,7 +50,7 @@ function parseManifest(value) {
     requiredCapabilities
   } = value;
   if (!validAppId(id)) throw new Error("Invalid app ID");
-  if (!boundedText(name, 80) || typeof version !== "string" || version.length > 32 || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version)) throw new Error("Invalid app name or version");
+  if (!boundedText(name, 80) || !validAppVersion(version)) throw new Error("Invalid app name or version");
   if (typeof entry !== "string" || entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(entry)) throw new Error("Invalid app entry");
   if (!record(coreApi) || !keys(coreApi, [
     "min",
@@ -88,10 +91,11 @@ var MAX_APP_FILE_BYTES = 16 * 1024 * 1024;
 
 // electron/catalogSchema.ts
 var hash = /^[a-f0-9]{64}$/;
-var repository = /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i;
+var repository = /^[a-z0-9][a-z0-9-]{0,38}\/(?!\.{1,2}$)[a-z0-9_.-]{1,100}$/i;
 var packagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.snapp$/i;
 var versionTag = /^[a-z0-9_-][a-z0-9._/-]{0,127}$/i;
 var imagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.png$/i;
+var detailsPath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.json$/i;
 var fullCommit = /^[a-f0-9]{40}$/;
 var maxImageBytes = 512 * 1024;
 var CatalogVersionError = class extends Error {
@@ -167,7 +171,7 @@ function parseSource(value) {
     url: httpsURL(text(row.url, 2048)).href
   };
 }
-function parseImage(value) {
+function parseFile(value, pattern, min, max) {
   const row = object(value, [
     "repository",
     "commit",
@@ -175,18 +179,24 @@ function parseImage(value) {
     "digest",
     "bytes"
   ]);
-  if (typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes < 33 || row.bytes > maxImageBytes) {
-    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+  if (typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes < min || row.bytes > max) {
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   }
   return {
     repository: matches(row.repository, repository),
     commit: matches(row.commit, fullCommit),
-    path: matches(row.path, imagePath),
+    path: matches(row.path, pattern),
     digest: matches(row.digest, hash),
     bytes: row.bytes
   };
 }
-function parseEntry(value) {
+function catalogVersionAfter(version, previous) {
+  const parts = version.split(".").map(BigInt);
+  const old = previous.split(".").map(BigInt);
+  const difference = parts.findIndex((part, i) => part !== old[i]);
+  return difference !== -1 && parts[difference] > old[difference];
+}
+function parseCatalogEntry(value, allowDetails = true) {
   const row = object(value, [
     "id",
     "name",
@@ -201,7 +211,10 @@ function parseEntry(value) {
     "digest",
     "bytes",
     "source"
-  ], ["image"]);
+  ], allowDetails ? [
+    "image",
+    "details"
+  ] : ["image"]);
   const {
     id,
     name,
@@ -236,11 +249,12 @@ function parseEntry(value) {
     digest: matches(row.digest, hash),
     bytes: row.bytes,
     source: parseSource(row.source),
-    ...row.image === void 0 ? {} : { image: parseImage(row.image) }
+    ...row.image === void 0 ? {} : { image: parseFile(row.image, imagePath, 33, maxImageBytes) },
+    ...row.details === void 0 ? {} : { details: parseFile(row.details, detailsPath, 1, 64 * 1024) }
   };
 }
 function parseCatalog(value) {
-  if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > 1) {
+  if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > 2) {
     throw new CatalogVersionError();
   }
   const {
@@ -252,10 +266,11 @@ function parseCatalog(value) {
     "sequence",
     "entries"
   ]);
-  if (schema !== 1 || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("\u041D\u0435\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043C\u044B\u0439 \u043A\u0430\u0442\u0430\u043B\u043E\u0433.");
-  const parsed = entries.map(parseEntry);
+  if (schema !== 1 && schema !== 2 || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("\u041D\u0435\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043C\u044B\u0439 \u043A\u0430\u0442\u0430\u043B\u043E\u0433.");
+  const parsed = entries.map((entry) => parseCatalogEntry(entry, schema === 2));
   if (new Set(parsed.map((item) => item.id)).size !== parsed.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F.");
   return {
+    schema,
     sequence,
     entries: parsed
   };
@@ -282,11 +297,7 @@ function revocationPath(file) {
   return "revocations/" + file.split("/").at(-1);
 }
 function normalize(value) {
-  const { entries: [entry] } = parseCatalog({
-    schema: 1,
-    sequence: 1,
-    entries: [value]
-  });
+  const entry = parseCatalogEntry(value);
   if (!entry.id.startsWith(entry.namespace + "-")) throw new Error("App ID must start with the publisher namespace followed by a hyphen.");
   return entry;
 }
@@ -328,12 +339,6 @@ function readRecord(commit, file) {
     contents
   };
 }
-function newer(version, previous) {
-  const parts = version.split(".").map(BigInt);
-  const old = previous.split(".").map(BigInt);
-  const difference = parts.findIndex((part, i) => part !== old[i]);
-  return difference !== -1 && parts[difference] > old[difference];
-}
 function validate(base, head, author) {
   if (!revision.test(base) || !revision.test(head) || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(author)) throw new Error("Invalid GitHub PR metadata.");
   git("merge-base", "--is-ancestor", base, head);
@@ -353,7 +358,7 @@ function validate(base, head, author) {
   if (git("ls-tree", base, "--", revocationPath(file)).trim()) throw new Error("This app ID has been delisted.");
   if (kind === "M") {
     const { entry: previous } = readRecord(base, file);
-    if (previous.id !== entry.id || previous.namespace !== entry.namespace || previous.publisher !== entry.publisher || !newer(entry.version, previous.version)) throw new Error("Submit a newer version signed by the registered publisher.");
+    if (previous.id !== entry.id || previous.namespace !== entry.namespace || previous.publisher !== entry.publisher || !catalogVersionAfter(entry.version, previous.version)) throw new Error("Submit a newer version signed by the registered publisher.");
   }
   return {
     path: file,
@@ -366,19 +371,16 @@ function snapshot(commit, sequence, output, privateKey) {
   if (files.length > 1e4) throw new Error("Catalog has too many entries.");
   const blocked = new Set(git("ls-tree", "-r", "--name-only", "-z", commit, "--", "revocations/").split("\0").filter(Boolean));
   const entries = files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
-  parseCatalog({
-    schema: 1,
+  const index = {
+    schema: entries.some((entry) => entry.details) ? 2 : 1,
     sequence,
     entries
-  });
-  const json = Buffer.from(JSON.stringify({
-    schema: 1,
-    sequence,
-    entries
-  }));
+  };
+  parseCatalog(index);
+  const json = Buffer.from(JSON.stringify(index));
   if (json.length > 24 * 1024 * 1024) throw new Error("Expanded index exceeds 24 MiB.");
   const payload = Buffer.concat([
-    Buffer.from("SNAPCAT1"),
+    Buffer.from(`SNAPCAT${index.schema}`),
     gzipSync2(json)
   ]);
   const key = createPrivateKey(privateKey);

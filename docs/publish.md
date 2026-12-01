@@ -51,6 +51,30 @@ PNG `path`, SHA-256 `digest` and exact `bytes`. Host the image in GitHub.
 Use a PNG no larger than 512 KiB or 1024 × 1024 pixels. Core fetches it
 when a user opens the listing details.
 
+An optional `details` object accepts the same reference fields with a
+`.json` path and a file limit of 64 KiB. Commit the file in your public
+GitHub repository and use the exact commit ID, file size and SHA-256.
+The short description in the listing remains searchable. Core displays
+the extended description and release notes as plain text.
+
+```json
+{
+  "schema": 1,
+  "id": "example-timer",
+  "version": "1.0.0",
+  "description": "Set a timer and receive a desktop notification when it ends.",
+  "history": [
+    {"version": "1.0.0", "notes": "First public release."}
+  ]
+}
+```
+
+Match the app ID and version to the listing. Use at most 8,000 UTF-16 code
+units for the full description and 2,000 per note. The history can be empty
+or contain up to 20 versions in descending order, ending at the earliest
+release you want to show. The newest note can describe the listed version
+or an older one.
+
 Run your local package through **Установить из файла** in Snap Core before
 submitting it. Verify the app works with permissions denied and requests
 each capability only when needed. Use GitHub Issues to report abusive

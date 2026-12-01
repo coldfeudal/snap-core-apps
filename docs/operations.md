@@ -36,7 +36,9 @@ the stable release URL and the base64 DER Ed25519 public key as
 with `CATALOG_PUBLISH=true` after verification. Maintainers can run it on demand.
 
 The on-wire format is a 64-byte Ed25519 signature followed by the signed
-payload. The payload is ASCII `SNAPCAT1` followed by gzip-compressed UTF-8 JSON.
+payload. The payload is an ASCII format marker followed by gzip-compressed
+UTF-8 JSON. The registry uses `SNAPCAT1` for the basic index and `SNAPCAT2`
+when a listing includes a pinned details reference.
 The JSON contains `schema`, monotonic `sequence` and `entries`. Future
 incompatible formats keep the signature framing and advance the format
 number, so an older client can authenticate the update notice. Roll back
