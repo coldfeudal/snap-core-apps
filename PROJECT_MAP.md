@@ -1,7 +1,7 @@
 # Snap Core app catalog
 
 - `.github/workflows/`
-  - `submissions.yml` — Validates data-only pull requests and merges their validated heads when enabled.
+  - `submissions.yml` — Validates data-only pull requests and commits their verified records when enabled.
   - `publish.yml` — Signs a snapshot from the current catalog and publishes it as a release asset.
 - `docs/`
   - `publish.md` — App authors' package and submission guide.

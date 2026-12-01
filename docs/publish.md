@@ -16,6 +16,9 @@
    hash and byte count with `node scripts/pack-app.mjs inspect timer.snapp`. Run
    `node scripts/catalog.mjs attest entry.json publisher.pem`. Save stdout as
    UTF-8 at the path printed on stderr, then submit that one file through a PR.
+   If `main` advances while the request is being checked, update your branch
+   from `main` and push to retry. An accepted PR closes and its workflow links
+   the commit containing the record.
 5. To publish an update, repeat with the same app ID, GitHub account and
    publisher key. Increment the version and replace that same record.
 

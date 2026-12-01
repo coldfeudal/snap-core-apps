@@ -17,10 +17,16 @@ run `git sparse-checkout add entries/ab`. The built index is a release asset.
 
 The listing record binds an Ed25519 public key to the package and metadata.
 Submission automation reads only Git objects, trusts the validator at the
-base revision, and restricts a PR to one regular JSON record. The separate
-merge job binds its write to the validated head SHA. To activate, first verify
-the public workflows on a disposable submission, then set `CATALOG_AUTO_MERGE`
-to `true`.
+base revision, and restricts a PR to one regular JSON record. The write job
+checks the PR head and commits only those validated bytes. GitHub checks the
+expected `main` revision as part of the branch update. If it moved, the
+publisher updates the PR branch and the next validation uses the new base.
+On success the workflow logs the catalog commit SHA and closes the matching
+PR. GitHub displays it as closed because the workflow creates a catalog
+commit instead of importing the contributor branch's history.
+Before activating `CATALOG_AUTO_MERGE=true`, verify the workflow with a
+disposable submission, including the GitHub App's write access to `main`
+under the repository rules and handling of two competing updates.
 
 The publishing workflow reads the current protected `main`, uses the
 `SNAP_CATALOG_SIGNING_KEY` repository secret, and writes the signed index to a

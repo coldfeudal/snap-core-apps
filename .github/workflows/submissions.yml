@@ -16,8 +16,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      record: ${{ steps.validate.outputs.record }}
     steps:
       - name: Validate one signed record from Git objects
+        id: validate
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -35,7 +38,8 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "$BASE_SHA" || git cat-file -e "$BASE_SHA^{commit}"
           git cat-file -e "$HEAD_SHA^{commit}"
           git show "$BASE_SHA:scripts/catalog.mjs" > "$RUNNER_TEMP/catalog.mjs"
-          node "$RUNNER_TEMP/catalog.mjs" validate "$BASE_SHA" "$HEAD_SHA" "$PR_AUTHOR"
+          record="$(node "$RUNNER_TEMP/catalog.mjs" validate "$BASE_SHA" "$HEAD_SHA" "$PR_AUTHOR")"
+          printf 'record=%s\n' "$record" >>"$GITHUB_OUTPUT"
 
   merge:
     needs: validate
@@ -45,15 +49,39 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Merge the validated head if the base is still current
+      - name: Accept the validated record on the exact base
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          RECORD: ${{ needs.validate.outputs.record }}
         shell: bash
         run: |
           set -euo pipefail
           [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ && "$PR_NUMBER" =~ ^[0-9]+$ ]]
-          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$BASE_SHA"
-          gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/merge" -f sha="$HEAD_SHA" -f merge_method=squash --jq .merged | grep -Fx true
+          pr="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          current_pr() {
+            gh api "$pr" --jq 'select(.state == "open" and (.draft | not) and .base.ref == "main") | .head.sha'
+          }
+          test "$(current_pr)" = "$HEAD_SHA"
+          commit="$(
+            node <<'JS' | gh api graphql --method POST --input - --jq '.data.createCommitOnBranch.commit.oid'
+          const { GITHUB_REPOSITORY, BASE_SHA, PR_NUMBER, RECORD } = process.env
+          const { path, contents } = JSON.parse(RECORD)
+          process.stdout.write(JSON.stringify({
+            query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+            variables: { input: {
+              branch: { repositoryNameWithOwner: GITHUB_REPOSITORY, branchName: "main" },
+              expectedHeadOid: BASE_SHA,
+              message: { headline: "Accept catalog submission #" + PR_NUMBER },
+              fileChanges: { additions: [{ path, contents }] }
+            } }
+          }))
+          JS
+          )"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          printf 'Accepted catalog record in %s\n' "$commit"
+          if [[ "$(current_pr)" == "$HEAD_SHA" ]]; then
+            gh api "$pr" --method PATCH -f state=closed --silent
+          fi

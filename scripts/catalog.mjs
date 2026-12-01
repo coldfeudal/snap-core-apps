@@ -313,9 +313,20 @@ function readRecord(commit, file) {
   if (!/^100644 blob [a-f0-9]{40}\t/.test(meta)) throw new Error("Catalog record must be an ordinary file.");
   const ref = `${commit}:${file}`;
   if (Number(git("cat-file", "-s", ref).trim()) > recordLimit) throw new Error("Catalog record exceeds 8192 bytes.");
-  const entry = record2(git("cat-file", "blob", ref));
+  const contents = execFileSync("git", [
+    "cat-file",
+    "blob",
+    ref
+  ], { maxBuffer: recordLimit });
+  const entry = record2(new TextDecoder("utf-8", {
+    fatal: true,
+    ignoreBOM: true
+  }).decode(contents));
   if (expectedPath(entry) !== file) throw new Error("Catalog record path does not match its app ID.");
-  return entry;
+  return {
+    entry,
+    contents
+  };
 }
 function newer(version, previous) {
   const parts = version.split(".").map(BigInt);
@@ -334,20 +345,27 @@ function validate(base, head, author) {
   if (change.length !== 2 || kind !== "A" && kind !== "M" || !recordPath.test(file ?? "")) {
     throw new Error("A submission must add or update exactly one catalog JSON file.");
   }
-  const entry = readRecord(head, file);
+  const {
+    entry,
+    contents
+  } = readRecord(head, file);
   if (entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
   if (git("ls-tree", base, "--", revocationPath(file)).trim()) throw new Error("This app ID has been delisted.");
   if (kind === "M") {
-    const previous = readRecord(base, file);
+    const { entry: previous } = readRecord(base, file);
     if (previous.id !== entry.id || previous.namespace !== entry.namespace || previous.publisher !== entry.publisher || !newer(entry.version, previous.version)) throw new Error("Submit a newer version signed by the registered publisher.");
   }
+  return {
+    path: file,
+    contents: contents.toString("base64")
+  };
 }
 function snapshot(commit, sequence, output, privateKey) {
   if (!revision.test(commit)) throw new Error("Invalid catalog revision.");
   const files = git("ls-tree", "-r", "--name-only", "-z", commit, "--", "entries/").split("\0").filter(Boolean);
   if (files.length > 1e4) throw new Error("Catalog has too many entries.");
   const blocked = new Set(git("ls-tree", "-r", "--name-only", "-z", commit, "--", "revocations/").split("\0").filter(Boolean));
-  const entries = files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file)).sort((a, b) => a.id.localeCompare(b.id, "en"));
+  const entries = files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
   parseCatalog({
     schema: 1,
     sequence,
@@ -397,7 +415,7 @@ try {
       signature: sign(null, serialized(entry), key).toString("base64")
     }, null, 2));
   } else if (command === "validate" && first && second && third) {
-    validate(first, second, third);
+    console.log(JSON.stringify(validate(first, second, third)));
   } else if (command === "snapshot" && first && second && third) {
     snapshot(git("rev-parse", "--verify", first + "^{commit}").trim(), Number(second), third, readFileSync(0));
   } else throw new Error("Usage: attest <entry.json> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
