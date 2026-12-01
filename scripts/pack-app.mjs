@@ -1,0 +1,285 @@
+// scripts/pack-app.ts
+import {
+  createPrivateKey,
+  generateKeyPairSync
+} from "node:crypto";
+import * as fs from "node:fs/promises";
+import path from "node:path";
+
+// electron/appContract.ts
+var CORE_API_VERSION = 1;
+function record(value) {
+  return typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+}
+function keys(value, allowed) {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+function boundedText(value, limit) {
+  return typeof value === "string" && value.length <= limit && value.trim().length > 0;
+}
+function validAppId(id) {
+  return typeof id === "string" && id.length <= 63 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id) && id !== "localhost" && !id.endsWith("-localhost") && !Object.hasOwn(Object.prototype, id);
+}
+function parseManifest(value) {
+  if (!record(value) || !keys(value, [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "entry",
+    "coreApi",
+    "capabilities",
+    "requiredCapabilities"
+  ]) || value.schemaVersion !== 1) throw new Error("Unsupported manifest schema");
+  const {
+    id,
+    name,
+    version,
+    entry,
+    coreApi,
+    capabilities,
+    requiredCapabilities
+  } = value;
+  if (!validAppId(id)) throw new Error("Invalid app ID");
+  if (!boundedText(name, 80) || typeof version !== "string" || version.length > 32 || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version)) throw new Error("Invalid app name or version");
+  if (typeof entry !== "string" || entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(entry)) throw new Error("Invalid app entry");
+  if (!record(coreApi) || !keys(coreApi, [
+    "min",
+    "max"
+  ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
+  if (!Array.isArray(capabilities) || capabilities.length > 2 || new Set(capabilities).size !== capabilities.length || capabilities.some((value2) => value2 !== "notifications" && value2 !== "alerts")) throw new Error("Unsupported capability");
+  if (requiredCapabilities !== void 0 && (!Array.isArray(requiredCapabilities) || requiredCapabilities.length)) {
+    throw new Error("This core API has no mandatory capabilities");
+  }
+  return {
+    schemaVersion: 1,
+    id,
+    name,
+    version,
+    entry,
+    coreApi: {
+      min: coreApi.min,
+      max: coreApi.max
+    },
+    capabilities
+  };
+}
+
+// electron/appPackage.ts
+import {
+  createHash,
+  createPublicKey,
+  sign,
+  verify
+} from "node:crypto";
+import { open } from "node:fs/promises";
+import { extname } from "node:path";
+import {
+  gunzip,
+  gzipSync
+} from "node:zlib";
+import { promisify } from "node:util";
+var magic = Buffer.from("SNAPAPP1");
+var keySize = 44;
+var signatureSize = 64;
+var headerSize = magic.length + keySize + signatureSize;
+var MAX_APP_PACKAGE_BYTES = 32 * 1024 * 1024;
+var expandedLimit = 64 * 1024 * 1024;
+var expand = promisify(gunzip);
+var APP_PACKAGE_EXTENSION = "snapp";
+var MAX_PACKAGE_JSON_BYTES = expandedLimit;
+var MAX_APP_FILE_BYTES = 16 * 1024 * 1024;
+var contentTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff"
+};
+function appContentType(name) {
+  return contentTypes[extname(name).toLowerCase()];
+}
+function validPackagePath(name) {
+  return name.length <= 240 && name.split("/").every((part) => /^[a-z0-9_-][a-z0-9._-]{0,99}$/i.test(part) && !part.endsWith(".") && !/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part));
+}
+async function readAppPackage(filename) {
+  if (extname(filename).toLowerCase() !== `.${APP_PACKAGE_EXTENSION}`) throw new Error(`\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043F\u0430\u043A\u0435\u0442 .${APP_PACKAGE_EXTENSION}.`);
+  const handle = await open(filename, "r");
+  let bytes;
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size <= headerSize || info.size > MAX_APP_PACKAGE_BYTES) {
+      throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u043F\u0430\u043A\u0435\u0442\u0430.");
+    }
+    bytes = Buffer.alloc(info.size);
+    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
+    if (bytesRead !== bytes.length || (await handle.stat()).size !== bytes.length) throw new Error("\u041F\u0430\u043A\u0435\u0442 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F \u043F\u0440\u0438 \u0447\u0442\u0435\u043D\u0438\u0438.");
+  } finally {
+    await handle.close();
+  }
+  return decodeAppPackage(bytes);
+}
+async function decodeAppPackage(bytes) {
+  if (bytes.length <= headerSize || bytes.length > MAX_APP_PACKAGE_BYTES) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u043F\u0430\u043A\u0435\u0442\u0430.");
+  if (!bytes.subarray(0, magic.length).equals(magic)) throw new Error("\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u043F\u0430\u043A\u0435\u0442\u0430.");
+  const encodedKey = bytes.subarray(magic.length, magic.length + keySize);
+  const signature = bytes.subarray(magic.length + keySize, headerSize);
+  const payload = bytes.subarray(headerSize);
+  const key = createPublicKey({
+    key: encodedKey,
+    format: "der",
+    type: "spki"
+  });
+  if (key.asymmetricKeyType !== "ed25519" || !verify(null, payload, key, signature)) {
+    throw new Error("\u041F\u043E\u0434\u043F\u0438\u0441\u044C \u043F\u0430\u043A\u0435\u0442\u0430 \u043D\u0435\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u0430.");
+  }
+  const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(
+    await expand(payload, { maxOutputLength: expandedLimit })
+  ));
+  if (!parsed || typeof parsed !== "object" || !("manifest" in parsed) || !("files" in parsed) || Object.keys(parsed).length !== 2 || !Array.isArray(parsed.files) || parsed.files.length > 2048) {
+    throw new Error("\u041D\u0435\u0432\u0435\u0440\u043D\u043E\u0435 \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u043C\u043E\u0435 \u043F\u0430\u043A\u0435\u0442\u0430.");
+  }
+  const manifest = parseManifest(parsed.manifest);
+  if (manifest.coreApi.min > CORE_API_VERSION || manifest.coreApi.max < CORE_API_VERSION) {
+    throw new Error("\u0412\u0435\u0440\u0441\u0438\u044F \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u043D\u0435\u0441\u043E\u0432\u043C\u0435\u0441\u0442\u0438\u043C\u0430 \u0441 \u044D\u0442\u0438\u043C Snap Core.");
+  }
+  const files = /* @__PURE__ */ new Map();
+  const names = /* @__PURE__ */ new Set();
+  const folders = /* @__PURE__ */ new Set();
+  for (const file of parsed.files) {
+    if (!Array.isArray(file) || file.length !== 2 || typeof file[0] !== "string" || typeof file[1] !== "string") {
+      throw new Error("\u041D\u0435\u0432\u0435\u0440\u043D\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u0444\u0430\u0439\u043B\u0430.");
+    }
+    const [
+      name,
+      data
+    ] = file;
+    const lower = name.toLowerCase();
+    if (!validPackagePath(name) || !appContentType(name) || names.has(lower) || folders.has(lower)) {
+      throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u043F\u0443\u0442\u044C \u0444\u0430\u0439\u043B\u0430 \u0438\u043B\u0438 \u0441\u043E\u0432\u043F\u0430\u0434\u0435\u043D\u0438\u0435 \u0438\u043C\u0451\u043D \u0432 \u043F\u0430\u043A\u0435\u0442\u0435.");
+    }
+    for (let slash = lower.indexOf("/"); slash !== -1; slash = lower.indexOf("/", slash + 1)) {
+      const folder = lower.slice(0, slash);
+      if (names.has(folder)) throw new Error("\u0424\u0430\u0439\u043B \u0438 \u043F\u0430\u043F\u043A\u0430 \u0438\u043C\u0435\u044E\u0442 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0439 \u043F\u0443\u0442\u044C.");
+      folders.add(folder);
+    }
+    const buffer = Buffer.from(data, "base64");
+    if (buffer.toString("base64") !== data || buffer.length > MAX_APP_FILE_BYTES) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u0430.");
+    names.add(lower);
+    files.set(name, buffer);
+  }
+  if (!files.has(manifest.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u0442\u043E\u0447\u043A\u0438 \u0432\u0445\u043E\u0434\u0430.");
+  return {
+    manifest,
+    files,
+    digest: createHash("sha256").update(bytes).digest("hex"),
+    publisher: createHash("sha256").update(encodedKey).digest("hex")
+  };
+}
+function encodeAppPackage(input, key) {
+  if (key.type !== "private" || key.asymmetricKeyType !== "ed25519") throw new Error("Expected an Ed25519 private key");
+  const data = Buffer.from(JSON.stringify(input));
+  if (data.length > expandedLimit) throw new Error("Package expands beyond 64 MiB");
+  const payload = gzipSync(data);
+  if (payload.length + headerSize > MAX_APP_PACKAGE_BYTES) throw new Error("Package exceeds 32 MiB");
+  return Buffer.concat([
+    magic,
+    createPublicKey(key).export({
+      format: "der",
+      type: "spki"
+    }),
+    sign(null, payload, key),
+    payload
+  ]);
+}
+
+// scripts/pack-app.ts
+var [
+  command,
+  root,
+  keyName,
+  output
+] = process.argv.slice(2);
+async function main() {
+  if (command === "inspect" && root && !keyName) {
+    const {
+      manifest: manifest2,
+      publisher,
+      digest
+    } = await readAppPackage(root);
+    const { size } = await fs.stat(root);
+    console.log(JSON.stringify({
+      manifest: manifest2,
+      publisher,
+      digest,
+      bytes: size
+    }, null, 2));
+    return;
+  }
+  if (command === "keygen" && root && !keyName) {
+    const { privateKey } = generateKeyPairSync("ed25519");
+    await fs.writeFile(root, privateKey.export({
+      type: "pkcs8",
+      format: "pem"
+    }), {
+      flag: "wx",
+      mode: 384
+    });
+    return;
+  }
+  if (command !== "build" || !root || !keyName || !output || path.extname(output) !== `.${APP_PACKAGE_EXTENSION}`) {
+    throw new Error("Usage: pack-app keygen <private.pem> | build <app-directory> <private.pem> <app.snapp> | inspect <app.snapp>");
+  }
+  const directory = await fs.realpath(root);
+  const keyFile = await fs.realpath(keyName);
+  const keyRelative = path.relative(directory, keyFile);
+  if (!keyRelative.startsWith(`..${path.sep}`) && !path.isAbsolute(keyRelative)) throw new Error("Keep the signing key outside the app directory");
+  const manifestFile = path.join(directory, "snap.json");
+  if (!(await fs.lstat(manifestFile)).isFile()) throw new Error("Expected a regular snap.json manifest");
+  const manifest = parseManifest(JSON.parse(await fs.readFile(manifestFile, "utf8")));
+  const files = [];
+  let bytes = 0;
+  async function collect(parent) {
+    for (const entry of (await fs.readdir(path.join(directory, parent), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+      const name = parent ? `${parent}/${entry.name}` : entry.name;
+      if (name === "snap.json") continue;
+      if (!validPackagePath(name)) throw new Error(`Invalid package path: ${name}`);
+      if (entry.isDirectory()) await collect(name);
+      else {
+        if (!entry.isFile() || !appContentType(name) || files.length >= 2048) throw new Error(`Unsupported file: ${name}`);
+        const file = path.join(directory, name);
+        const { size } = await fs.stat(file);
+        bytes += size;
+        if (size > MAX_APP_FILE_BYTES || bytes > MAX_PACKAGE_JSON_BYTES * 0.75) throw new Error("Package limit exceeded");
+        files.push([
+          name,
+          (await fs.readFile(file)).toString("base64")
+        ]);
+      }
+    }
+  }
+  await collect("");
+  const key = createPrivateKey(await fs.readFile(keyFile));
+  await fs.writeFile(output, encodeAppPackage({
+    manifest,
+    files
+  }, key), { flag: "wx" });
+  try {
+    await readAppPackage(output);
+  } catch (error) {
+    await fs.unlink(output);
+    throw error;
+  }
+}
+await main().catch((error) => {
+  console.error(error instanceof Error ? error.message : "Package creation failed");
+  process.exitCode = 1;
+});

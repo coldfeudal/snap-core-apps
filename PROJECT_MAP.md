@@ -1,0 +1,19 @@
+# Snap Core app catalog
+
+- `.github/workflows/`
+  - `submissions.yml` — Validates data-only pull requests and merges their validated heads when enabled.
+  - `publish.yml` — Signs a snapshot from the current catalog and publishes it as a release asset.
+- `docs/`
+  - `publish.md` — App authors' package and submission guide.
+  - `operations.md` — Feed trust, activation, sparse checkout and catalog recovery.
+- `entries/<prefix>/<sha256>.json` — Signed records grouped by the first byte of the app ID hash.
+- `revocations/<sha256>.json` — Maintainer-controlled delisting markers.
+- `examples/timer/` — Minimal notification-capable sandboxed app with an HTML view, script and manifest.
+  - `index.html`
+  - `main.js`
+  - `snap.json`
+- `scripts/catalog.mjs` — Standalone schema, publisher proof and index tool built from the Snap Core contract.
+- `scripts/pack-app.mjs` — Standalone publisher key generator and signed package builder.
+- `.gitignore` — Excludes private keys, local packages and generated indexes.
+- `README.md` — Catalog purpose and quick links.
+- `PROJECT_MAP.md` — Tracked files and record layout.

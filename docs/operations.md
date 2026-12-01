@@ -1,0 +1,48 @@
+# Catalog operations
+
+## Sparse checkout
+
+```powershell
+git clone --filter=blob:none --sparse --no-tags https://github.com/coldfeudal/snap-core-apps.git
+cd snap-core-apps
+git sparse-checkout set --cone --sparse-index docs scripts examples .github
+git pull --ff-only
+```
+
+Git downloads commit and tree metadata. File contents under `entries/` come
+on demand when an operation needs them. To add one shard to the worktree,
+run `git sparse-checkout add entries/ab`. The built index is a release asset.
+
+## Trust and publication
+
+The listing record binds an Ed25519 public key to the package and metadata.
+Submission automation reads only Git objects, trusts the validator at the
+base revision, and restricts a PR to one regular JSON record. The separate
+merge job binds its write to the validated head SHA. To activate, first verify
+the public workflows on a disposable submission, then set `CATALOG_AUTO_MERGE`
+to `true`.
+
+The publishing workflow reads the current protected `main`, uses the
+`SNAP_CATALOG_SIGNING_KEY` repository secret, and writes the signed index to a
+versioned release. Keep a secure backup of that key. Build Snap Core with
+the stable release URL and the base64 DER Ed25519 public key as
+`SNAP_CATALOG_URL` and `SNAP_CATALOG_PUBLIC_KEY`. Enable scheduled publication
+with `CATALOG_PUBLISH=true` after verification. Maintainers can run it on demand.
+
+The on-wire format is a 64-byte Ed25519 signature followed by the signed
+payload. The payload is ASCII `SNAPCAT1` followed by gzip-compressed UTF-8 JSON.
+The JSON contains `schema`, monotonic `sequence` and `entries`. Future
+incompatible formats keep the signature framing and advance the format
+number, so an older client can authenticate the update notice. Roll back
+listings by publishing the corrected entry set with a higher sequence.
+For delisting, maintainers can add `revocations/<app-hash>.json` on `main`.
+The presence of the file excludes the ID from the next index and stops
+new submissions for it. Keep the original record or its history to verify
+publisher identity during recovery.
+
+Catalog CI validates metadata and publisher proof without downloading an
+app's payload. Snap Core verifies the actual package when a user downloads
+it. An external host can learn the connecting IP once the user consents.
+
+The GitHub workflow, signing secret and remote feed must be verified before
+enabling production installations.

@@ -1,0 +1,4 @@
+*.pem
+*.snapp
+*.catalog
+.local/

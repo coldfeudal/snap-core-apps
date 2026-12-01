@@ -1,0 +1,68 @@
+name: Publish signed catalog
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
+
+permissions: {}
+
+concurrency:
+  group: publish-snap-core-catalog
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && vars.CATALOG_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Load trusted publish inputs and check the last release
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git fetch --no-tags --no-recurse-submodules --depth=1 --filter=blob:none origin refs/heads/main
+          commit="$(git rev-parse FETCH_HEAD)"
+          tree="$(git ls-tree "$commit" -- entries revocations | git hash-object --stdin)"
+          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1")"
+          latest="$(jq -r '.[0].body // ""' <<<"$releases")"
+          if [[ "$latest" == "Catalog entries tree $tree" ]]; then exit 0; fi
+          git show "$commit:scripts/catalog.mjs" > "$RUNNER_TEMP/catalog.mjs"
+          git sparse-checkout set --cone entries
+          git checkout --detach "$commit"
+          printf 'commit=%s\ntree=%s\n' "$commit" "$tree" >>"$GITHUB_OUTPUT"
+
+      - name: Generate the signed index from current catalog entries
+        if: steps.source.outputs.commit != ''
+        env:
+          CATALOG_KEY: ${{ secrets.SNAP_CATALOG_SIGNING_KEY }}
+          COMMIT: ${{ steps.source.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "$CATALOG_KEY" && "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          printf '%s' "$CATALOG_KEY" | node "$RUNNER_TEMP/catalog.mjs" snapshot "$COMMIT" "$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/snap-core-apps.catalog"
+
+      - name: Release the signed index
+        if: steps.source.outputs.commit != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.source.outputs.commit }}
+          TREE: ${{ steps.source.outputs.tree }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$COMMIT"
+          tag="catalog-$GITHUB_RUN_NUMBER"
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq '.[0].tag_name // ""')"
+          if [[ "$latest" =~ ^catalog-([0-9]+)$ ]]; then test "${BASH_REMATCH[1]}" -lt "$GITHUB_RUN_NUMBER"; fi
+          gh release create "$tag" "$RUNNER_TEMP/snap-core-apps.catalog" --repo "$GITHUB_REPOSITORY" \
+            --target "$COMMIT" --title "Catalog $GITHUB_RUN_NUMBER" --notes "Catalog entries tree $TREE" --latest

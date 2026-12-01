@@ -1,0 +1,12 @@
+# Snap Core app catalog
+
+This repository holds app listings for the Snap Core marketplace. Publishers
+host their signed packages. The catalog release contains the signed index
+Snap Core uses for discovery.
+
+- [Publish an app](docs/publish.md)
+- [Catalog operations and sparse checkout](docs/operations.md)
+- [Project map](PROJECT_MAP.md)
+
+An accepted listing confirms the publisher's record passed automated
+validation. Review the app and its requested permissions before installation.

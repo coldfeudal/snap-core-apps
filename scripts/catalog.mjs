@@ -1,0 +1,407 @@
+// scripts/catalog-admin.ts
+import { execFileSync } from "node:child_process";
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  sign,
+  verify
+} from "node:crypto";
+import {
+  readFileSync,
+  writeFileSync
+} from "node:fs";
+import { gzipSync as gzipSync2 } from "node:zlib";
+
+// electron/appContract.ts
+function record(value) {
+  return typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+}
+function keys(value, allowed) {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+function boundedText(value, limit) {
+  return typeof value === "string" && value.length <= limit && value.trim().length > 0;
+}
+function validAppId(id) {
+  return typeof id === "string" && id.length <= 63 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id) && id !== "localhost" && !id.endsWith("-localhost") && !Object.hasOwn(Object.prototype, id);
+}
+function parseManifest(value) {
+  if (!record(value) || !keys(value, [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "entry",
+    "coreApi",
+    "capabilities",
+    "requiredCapabilities"
+  ]) || value.schemaVersion !== 1) throw new Error("Unsupported manifest schema");
+  const {
+    id,
+    name,
+    version,
+    entry,
+    coreApi,
+    capabilities,
+    requiredCapabilities
+  } = value;
+  if (!validAppId(id)) throw new Error("Invalid app ID");
+  if (!boundedText(name, 80) || typeof version !== "string" || version.length > 32 || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version)) throw new Error("Invalid app name or version");
+  if (typeof entry !== "string" || entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(entry)) throw new Error("Invalid app entry");
+  if (!record(coreApi) || !keys(coreApi, [
+    "min",
+    "max"
+  ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
+  if (!Array.isArray(capabilities) || capabilities.length > 2 || new Set(capabilities).size !== capabilities.length || capabilities.some((value2) => value2 !== "notifications" && value2 !== "alerts")) throw new Error("Unsupported capability");
+  if (requiredCapabilities !== void 0 && (!Array.isArray(requiredCapabilities) || requiredCapabilities.length)) {
+    throw new Error("This core API has no mandatory capabilities");
+  }
+  return {
+    schemaVersion: 1,
+    id,
+    name,
+    version,
+    entry,
+    coreApi: {
+      min: coreApi.min,
+      max: coreApi.max
+    },
+    capabilities
+  };
+}
+
+// electron/appPackage.ts
+import {
+  gunzip,
+  gzipSync
+} from "node:zlib";
+import { promisify } from "node:util";
+var magic = Buffer.from("SNAPAPP1");
+var keySize = 44;
+var signatureSize = 64;
+var headerSize = magic.length + keySize + signatureSize;
+var MAX_APP_PACKAGE_BYTES = 32 * 1024 * 1024;
+var expandedLimit = 64 * 1024 * 1024;
+var expand = promisify(gunzip);
+var MAX_APP_FILE_BYTES = 16 * 1024 * 1024;
+
+// electron/catalogSchema.ts
+var hash = /^[a-f0-9]{64}$/;
+var repository = /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i;
+var packagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.snapp$/i;
+var versionTag = /^[a-z0-9_-][a-z0-9._/-]{0,127}$/i;
+var imagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.png$/i;
+var fullCommit = /^[a-f0-9]{40}$/;
+var maxImageBytes = 512 * 1024;
+var CatalogVersionError = class extends Error {
+  constructor() {
+    super("\u0424\u043E\u0440\u043C\u0430\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u043D\u043E\u0432\u0435\u0435. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 Snap Core.");
+  }
+};
+function object(value, fields, optional = []) {
+  if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype || !fields.every((field) => Object.hasOwn(value, field)) || !Object.keys(value).every((field) => fields.includes(field) || optional.includes(field))) {
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+  }
+  return value;
+}
+function text(value, max) {
+  if (typeof value !== "string" || value.length > max || !value.trim()) {
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0435 \u0442\u0435\u043A\u0441\u0442\u043E\u0432\u043E\u0435 \u043F\u043E\u043B\u0435 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+  }
+  return value;
+}
+function matches(value, pattern) {
+  if (typeof value !== "string" || !pattern.test(value)) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0435 \u043F\u043E\u043B\u0435 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+  return value;
+}
+function httpsURL(value) {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.port || url.username || url.password || url.hash || !url.hostname.includes(".") || url.hostname.endsWith(".") || url.hostname.startsWith("[")) {
+    throw new Error("\u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u0434\u043E\u043B\u0436\u0435\u043D \u0438\u043C\u0435\u0442\u044C \u043E\u0431\u044B\u0447\u043D\u044B\u0439 HTTPS-\u0430\u0434\u0440\u0435\u0441.");
+  }
+  return url;
+}
+function parseSource(value) {
+  const kind = value && typeof value === "object" && "kind" in value ? value.kind : void 0;
+  if (kind === "commit") {
+    const row2 = object(value, [
+      "kind",
+      "repository",
+      "commit",
+      "path"
+    ]);
+    return {
+      kind,
+      repository: matches(row2.repository, repository),
+      commit: matches(row2.commit, fullCommit),
+      path: matches(row2.path, packagePath)
+    };
+  }
+  if (kind === "release") {
+    const row2 = object(value, [
+      "kind",
+      "repository",
+      "tag",
+      "asset"
+    ]);
+    const asset = matches(row2.asset, packagePath);
+    const tag = matches(row2.tag, versionTag);
+    if (asset.includes("/") || tag.split("/").some((part) => !part || part === "." || part === "..")) {
+      throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0430\u0434\u0440\u0435\u0441 \u0440\u0435\u043B\u0438\u0437\u0430.");
+    }
+    return {
+      kind,
+      repository: matches(row2.repository, repository),
+      tag,
+      asset
+    };
+  }
+  if (kind !== "external") throw new Error("\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0439 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u043F\u0430\u043A\u0435\u0442\u0430.");
+  const row = object(value, [
+    "kind",
+    "url"
+  ]);
+  return {
+    kind,
+    url: httpsURL(text(row.url, 2048)).href
+  };
+}
+function parseImage(value) {
+  const row = object(value, [
+    "repository",
+    "commit",
+    "path",
+    "digest",
+    "bytes"
+  ]);
+  if (typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes < 33 || row.bytes > maxImageBytes) {
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+  }
+  return {
+    repository: matches(row.repository, repository),
+    commit: matches(row.commit, fullCommit),
+    path: matches(row.path, imagePath),
+    digest: matches(row.digest, hash),
+    bytes: row.bytes
+  };
+}
+function parseEntry(value) {
+  const row = object(value, [
+    "id",
+    "name",
+    "version",
+    "coreApi",
+    "capabilities",
+    "namespace",
+    "description",
+    "tags",
+    "runtime",
+    "publisher",
+    "digest",
+    "bytes",
+    "source"
+  ], ["image"]);
+  const {
+    id,
+    name,
+    version,
+    coreApi,
+    capabilities
+  } = parseManifest({
+    schemaVersion: 1,
+    id: row.id,
+    name: row.name,
+    version: row.version,
+    coreApi: row.coreApi,
+    capabilities: row.capabilities,
+    entry: "index.html"
+  });
+  if (row.runtime !== "sandbox" || typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes <= 0 || row.bytes > MAX_APP_PACKAGE_BYTES || !Array.isArray(row.tags) || row.tags.length > 12) {
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+  }
+  const tags = row.tags.map((tag) => text(tag, 32));
+  if (new Set(tags).size !== tags.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0442\u0435\u0433.");
+  return {
+    id,
+    name,
+    version,
+    coreApi,
+    capabilities,
+    namespace: matches(row.namespace, /^[a-z0-9][a-z0-9-]{0,38}$/),
+    description: text(row.description, 1200),
+    tags,
+    runtime: row.runtime,
+    publisher: matches(row.publisher, hash),
+    digest: matches(row.digest, hash),
+    bytes: row.bytes,
+    source: parseSource(row.source),
+    ...row.image === void 0 ? {} : { image: parseImage(row.image) }
+  };
+}
+function parseCatalog(value) {
+  if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > 1) {
+    throw new CatalogVersionError();
+  }
+  const {
+    schema,
+    sequence,
+    entries
+  } = object(value, [
+    "schema",
+    "sequence",
+    "entries"
+  ]);
+  if (schema !== 1 || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("\u041D\u0435\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043C\u044B\u0439 \u043A\u0430\u0442\u0430\u043B\u043E\u0433.");
+  const parsed = entries.map(parseEntry);
+  if (new Set(parsed.map((item) => item.id)).size !== parsed.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F.");
+  return {
+    sequence,
+    entries: parsed
+  };
+}
+
+// scripts/catalog-admin.ts
+var recordLimit = 8192;
+var domain = "SNAP-CATALOG-PUBLISHER-1\0";
+var recordPath = /^entries\/[a-f0-9]{2}\/[a-f0-9]{64}\.json$/;
+var revision = /^[a-f0-9]{40}$/;
+var git = (...args) => execFileSync("git", args, {
+  encoding: "utf8",
+  maxBuffer: 8 * 1024 * 1024
+});
+var digest = (data) => createHash("sha256").update(data).digest("hex");
+function serialized(entry) {
+  return Buffer.from(domain + JSON.stringify(entry));
+}
+function expectedPath(entry) {
+  const key = digest(entry.id);
+  return `entries/${key.slice(0, 2)}/${key}.json`;
+}
+function revocationPath(file) {
+  return "revocations/" + file.split("/").at(-1);
+}
+function normalize(value) {
+  const { entries: [entry] } = parseCatalog({
+    schema: 1,
+    sequence: 1,
+    entries: [value]
+  });
+  if (!entry.id.startsWith(entry.namespace + "-")) throw new Error("App ID must start with the publisher namespace followed by a hyphen.");
+  return entry;
+}
+function record2(contents) {
+  const decoded = JSON.parse(contents);
+  if (!decoded || typeof decoded !== "object" || Object.keys(decoded).length !== 3 || !("entry" in decoded) || !("key" in decoded) || !("signature" in decoded) || typeof decoded.key !== "string" || typeof decoded.signature !== "string") {
+    throw new Error("Expected an entry, publisher key and signature.");
+  }
+  const entry = normalize(decoded.entry);
+  const keyBytes = Buffer.from(decoded.key, "base64");
+  const signature = Buffer.from(decoded.signature, "base64");
+  if (keyBytes.length !== 44 || signature.length !== 64 || keyBytes.toString("base64") !== decoded.key || signature.toString("base64") !== decoded.signature || digest(keyBytes) !== entry.publisher) throw new Error("Invalid publisher proof.");
+  const key = createPublicKey({
+    format: "der",
+    type: "spki",
+    key: keyBytes
+  });
+  if (key.asymmetricKeyType !== "ed25519" || !verify(null, serialized(entry), key, signature)) throw new Error("Invalid publisher signature.");
+  return entry;
+}
+function readRecord(commit, file) {
+  if (!revision.test(commit) || !recordPath.test(file)) throw new Error("Invalid revision or record path.");
+  const meta = git("ls-tree", commit, "--", file);
+  if (!/^100644 blob [a-f0-9]{40}\t/.test(meta)) throw new Error("Catalog record must be an ordinary file.");
+  const ref = `${commit}:${file}`;
+  if (Number(git("cat-file", "-s", ref).trim()) > recordLimit) throw new Error("Catalog record exceeds 8192 bytes.");
+  const entry = record2(git("cat-file", "blob", ref));
+  if (expectedPath(entry) !== file) throw new Error("Catalog record path does not match its app ID.");
+  return entry;
+}
+function newer(version, previous) {
+  const parts = version.split(".").map(BigInt);
+  const old = previous.split(".").map(BigInt);
+  const difference = parts.findIndex((part, i) => part !== old[i]);
+  return difference !== -1 && parts[difference] > old[difference];
+}
+function validate(base, head, author) {
+  if (!revision.test(base) || !revision.test(head) || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(author)) throw new Error("Invalid GitHub PR metadata.");
+  git("merge-base", "--is-ancestor", base, head);
+  const change = git("diff", "--name-status", "--no-renames", base, head, "--").trim().split("	");
+  const [
+    kind,
+    file
+  ] = change;
+  if (change.length !== 2 || kind !== "A" && kind !== "M" || !recordPath.test(file ?? "")) {
+    throw new Error("A submission must add or update exactly one catalog JSON file.");
+  }
+  const entry = readRecord(head, file);
+  if (entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
+  if (git("ls-tree", base, "--", revocationPath(file)).trim()) throw new Error("This app ID has been delisted.");
+  if (kind === "M") {
+    const previous = readRecord(base, file);
+    if (previous.id !== entry.id || previous.namespace !== entry.namespace || previous.publisher !== entry.publisher || !newer(entry.version, previous.version)) throw new Error("Submit a newer version signed by the registered publisher.");
+  }
+}
+function snapshot(commit, sequence, output, privateKey) {
+  if (!revision.test(commit)) throw new Error("Invalid catalog revision.");
+  const files = git("ls-tree", "-r", "--name-only", "-z", commit, "--", "entries/").split("\0").filter(Boolean);
+  if (files.length > 1e4) throw new Error("Catalog has too many entries.");
+  const blocked = new Set(git("ls-tree", "-r", "--name-only", "-z", commit, "--", "revocations/").split("\0").filter(Boolean));
+  const entries = files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file)).sort((a, b) => a.id.localeCompare(b.id, "en"));
+  parseCatalog({
+    schema: 1,
+    sequence,
+    entries
+  });
+  const json = Buffer.from(JSON.stringify({
+    schema: 1,
+    sequence,
+    entries
+  }));
+  if (json.length > 24 * 1024 * 1024) throw new Error("Expanded index exceeds 24 MiB.");
+  const payload = Buffer.concat([
+    Buffer.from("SNAPCAT1"),
+    gzipSync2(json)
+  ]);
+  const key = createPrivateKey(privateKey);
+  if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected an Ed25519 catalog key.");
+  const envelope = Buffer.concat([
+    sign(null, payload, key),
+    payload
+  ]);
+  if (envelope.length > 5 * 1024 * 1024) throw new Error("Signed index exceeds 5 MiB.");
+  writeFileSync(output, envelope, { flag: "wx" });
+}
+var [
+  command,
+  first,
+  second,
+  third
+] = process.argv.slice(2);
+try {
+  if (command === "attest" && first && second) {
+    const input = readFileSync(first);
+    if (input.length > recordLimit) throw new Error("Entry exceeds 8192 bytes.");
+    const entry = normalize(JSON.parse(input.toString("utf8")));
+    const key = createPrivateKey(readFileSync(second));
+    if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected the Ed25519 key used for the package.");
+    const publicKey = createPublicKey(key).export({
+      format: "der",
+      type: "spki"
+    });
+    if (entry.publisher !== digest(publicKey)) throw new Error("Publisher fingerprint does not match your key.");
+    console.error(expectedPath(entry));
+    console.log(JSON.stringify({
+      entry,
+      key: publicKey.toString("base64"),
+      signature: sign(null, serialized(entry), key).toString("base64")
+    }, null, 2));
+  } else if (command === "validate" && first && second && third) {
+    validate(first, second, third);
+  } else if (command === "snapshot" && first && second && third) {
+    snapshot(git("rev-parse", "--verify", first + "^{commit}").trim(), Number(second), third, readFileSync(0));
+  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
+} catch (error) {
+  console.error(error instanceof Error ? error.message : "Catalog command failed.");
+  process.exitCode = 1;
+}
