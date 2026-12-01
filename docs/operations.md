@@ -24,16 +24,18 @@ publisher updates the PR branch and the next validation uses the new base.
 On success the workflow logs the catalog commit SHA and closes the matching
 PR. GitHub displays it as closed because the workflow creates a catalog
 commit instead of importing the contributor branch's history.
-Before activating `CATALOG_AUTO_MERGE=true`, verify the workflow with a
-disposable submission, including the GitHub App's write access to `main`
-under the repository rules and handling of two competing updates.
+`CATALOG_AUTO_MERGE=true` enables writes by the workflow. The
+[main ruleset](https://github.com/coldfeudal/snap-core-apps/rules/28513250)
+protects the branch from deletion and force pushes and allows the workflow's
+fast-forward commits.
 
 The publishing workflow reads the current protected `main`, uses the
 `SNAP_CATALOG_SIGNING_KEY` repository secret, and writes the signed index to a
 versioned release. Keep a secure backup of that key. Build Snap Core with
 the stable release URL and the base64 DER Ed25519 public key as
-`SNAP_CATALOG_URL` and `SNAP_CATALOG_PUBLIC_KEY`. Enable scheduled publication
-with `CATALOG_PUBLISH=true` after verification. Maintainers can run it on demand.
+`SNAP_CATALOG_URL` and `SNAP_CATALOG_PUBLIC_KEY` for alternative feeds.
+`CATALOG_PUBLISH=true` enables automatic publication on the schedule.
+Maintainers can run it on demand.
 
 The on-wire format is a 64-byte Ed25519 signature followed by the signed
 payload. The payload is an ASCII format marker followed by gzip-compressed
@@ -62,6 +64,3 @@ retained data, so editing the catalog alone cannot transfer either.
 Catalog CI validates metadata and publisher proof without downloading an
 app's payload. Snap Core verifies the actual package when a user downloads
 it. An external host can learn the connecting IP once the user consents.
-
-The GitHub workflow, signing secret and remote feed must be verified before
-enabling production installations.

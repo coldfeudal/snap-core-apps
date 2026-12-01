@@ -11,7 +11,7 @@
 - `examples/timer/` — Minimal notification-capable sandboxed app with an HTML view, script and manifest.
   - `index.html`
   - `main.js`
-  - `snap.json`
+  - `snapp.json` — App manifest
 - `scripts/catalog.mjs` — Standalone schema, publisher proof and index tool built from the Snap Core contract.
 - `scripts/pack-app.mjs` — Standalone publisher key generator and signed package builder.
 - `.gitignore` — Excludes private keys, local packages and generated indexes.

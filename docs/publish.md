@@ -1,10 +1,11 @@
 # Publish a Snap Core app
 
-1. Make a directory with `snap.json`, an HTML entry point and local
+1. Make a directory with `snapp.json`, an HTML entry point and local
    assets. Set `schemaVersion` to `1`, `coreApi` to `{"min":1,"max":1}`,
    and list any requested `notifications` or `alerts` capabilities.
    Use an app ID prefixed by your lowercase GitHub username and a hyphen.
    Use a numeric three-part version such as `1.0.0`.
+   The packer also accepts `snap.json` in older projects. Keep one manifest.
 2. With Node.js, run `node scripts/pack-app.mjs keygen publisher.pem`
    once, then `node scripts/pack-app.mjs build examples/timer publisher.pem timer.snapp`.
    Copy the example and change its app ID for your own submission. Use that

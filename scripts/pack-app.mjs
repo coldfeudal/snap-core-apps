@@ -245,15 +245,19 @@ async function main() {
   const keyFile = await fs.realpath(keyName);
   const keyRelative = path.relative(directory, keyFile);
   if (!keyRelative.startsWith(`..${path.sep}`) && !path.isAbsolute(keyRelative)) throw new Error("Keep the signing key outside the app directory");
-  const manifestFile = path.join(directory, "snap.json");
-  if (!(await fs.lstat(manifestFile)).isFile()) throw new Error("Expected a regular snap.json manifest");
+  const manifests = (await fs.readdir(directory)).filter((name) => name === "snapp.json" || name === "snap.json");
+  if (manifests.length > 1) throw new Error("Keep only snapp.json in the app directory");
+  const [manifestName] = manifests;
+  if (!manifestName) throw new Error("Expected a snapp.json manifest");
+  const manifestFile = path.join(directory, manifestName);
+  if (!(await fs.lstat(manifestFile)).isFile()) throw new Error("Expected a regular manifest file");
   const manifest = parseManifest(JSON.parse(await fs.readFile(manifestFile, "utf8")));
   const files = [];
   let bytes = 0;
   async function collect(parent) {
     for (const entry of (await fs.readdir(path.join(directory, parent), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
       const name = parent ? `${parent}/${entry.name}` : entry.name;
-      if (name === "snap.json") continue;
+      if (name === manifestName) continue;
       if (!validPackagePath(name)) throw new Error(`Invalid package path: ${name}`);
       if (entry.isDirectory()) await collect(name);
       else {
