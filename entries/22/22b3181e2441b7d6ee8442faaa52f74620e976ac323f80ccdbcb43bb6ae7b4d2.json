@@ -2,7 +2,7 @@
   "entry": {
     "id": "coldfeudal-timer-smoke",
     "name": "Snap Core Timer Test",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "coreApi": {
       "min": 1,
       "max": 1
@@ -18,15 +18,15 @@
     ],
     "runtime": "sandbox",
     "publisher": "8ca33df561b434e796b5eac4086076ccefc39e75133f9e470f5a1d769da8e279",
-    "digest": "db8e357f4fa3c5296b554af9edad762386b19213ced13322545107e5d29f9a37",
+    "digest": "9d594970a4729c312ab8c71cf5ef16190eb0660ee14c6c37ecb06298742cc588",
     "bytes": 1140,
     "source": {
       "kind": "release",
       "repository": "coldfeudal/snap-core-apps",
-      "tag": "timer-smoke-v1.0.0",
+      "tag": "timer-smoke-v1.0.2",
       "asset": "timer-smoke.snapp"
     }
   },
   "key": "MCowBQYDK2VwAyEAk+HCGKOTKsVPl8UftAE4mx/MDjbfBGE8j65Tqo5wWy8=",
-  "signature": "UU1dF5g2CnXIEhtUr6k0R28KECamUoL5UX2Ut1F606KryalM5U1HNs8TrI7rI580AVniyRXs+85ufPrsi7qCCg=="
+  "signature": "L1IJCzixic4dLKF/LnjUTAW3sjGeQtjicHPT8j5p02PJhOgDCtj6JPUAIoEMez96Wd3zEzOGGirCKx3YJzxnDA=="
 }
