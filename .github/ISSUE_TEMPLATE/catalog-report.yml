@@ -1,0 +1,18 @@
+name: Report a catalog listing
+description: Report a misleading listing, broken download, or policy violation.
+title: "[Catalog report] "
+body:
+  - type: input
+    id: app
+    attributes:
+      label: App ID and version
+      description: Copy the ID and version from the listing or package review.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the issue and include any public evidence. Omit tokens, private URLs, and personal data.
+    validations:
+      required: true

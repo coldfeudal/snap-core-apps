@@ -278,6 +278,7 @@ function parseCatalog(value) {
 
 // scripts/catalog-admin.ts
 var recordLimit = 8192;
+var catalogLimit = 1e4;
 var domain = "SNAP-CATALOG-PUBLISHER-1\0";
 var recordPath = /^entries\/[a-f0-9]{2}\/[a-f0-9]{64}\.json$/;
 var revision = /^[a-f0-9]{40}$/;
@@ -295,6 +296,9 @@ function expectedPath(entry) {
 }
 function revocationPath(file) {
   return "revocations/" + file.split("/").at(-1);
+}
+function catalogFiles(commit, directory) {
+  return git("ls-tree", "-r", "--name-only", "-z", commit, "--", directory + "/").split("\0").filter(Boolean);
 }
 function normalize(value) {
   const entry = parseCatalogEntry(value);
@@ -359,6 +363,8 @@ function validate(base, head, author) {
   if (kind === "M") {
     const { entry: previous } = readRecord(base, file);
     if (previous.id !== entry.id || previous.namespace !== entry.namespace || previous.publisher !== entry.publisher || !catalogVersionAfter(entry.version, previous.version)) throw new Error("Submit a newer version signed by the registered publisher.");
+  } else if (catalogFiles(base, "entries").length >= catalogLimit) {
+    throw new Error("Catalog has reached its record limit. Updates to existing apps are still accepted.");
   }
   return {
     path: file,
@@ -367,9 +373,9 @@ function validate(base, head, author) {
 }
 function snapshot(commit, sequence, output, privateKey) {
   if (!revision.test(commit)) throw new Error("Invalid catalog revision.");
-  const files = git("ls-tree", "-r", "--name-only", "-z", commit, "--", "entries/").split("\0").filter(Boolean);
-  if (files.length > 1e4) throw new Error("Catalog has too many entries.");
-  const blocked = new Set(git("ls-tree", "-r", "--name-only", "-z", commit, "--", "revocations/").split("\0").filter(Boolean));
+  const files = catalogFiles(commit, "entries");
+  if (files.length > catalogLimit) throw new Error("Catalog has too many entries.");
+  const blocked = new Set(catalogFiles(commit, "revocations"));
   const entries = files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
   const index = {
     schema: entries.some((entry) => entry.details) ? 2 : 1,

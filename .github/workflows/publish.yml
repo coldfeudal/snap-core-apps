@@ -32,9 +32,21 @@ jobs:
           git fetch --no-tags --no-recurse-submodules --depth=1 --filter=blob:none origin refs/heads/main
           commit="$(git rev-parse FETCH_HEAD)"
           tree="$(git ls-tree "$commit" -- entries revocations | git hash-object --stdin)"
-          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1")"
-          latest="$(jq -r '.[0].body // ""' <<<"$releases")"
-          if [[ "$latest" == "Catalog entries tree $tree" ]]; then exit 0; fi
+          if latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --include)"; then
+            release="$(awk '{ sub(/\r$/, "") } body { print } NF == 0 { body = 1 }' <<<"$latest")"
+            tag="$(jq -er '.tag_name' <<<"$release")"
+            [[ "$tag" =~ ^catalog-([0-9]+)$ ]]
+            sequence="${BASH_REMATCH[1]}"
+            if jq -e --arg note "Catalog entries tree $tree" '
+              .body == $note and any(.assets[]; .name == "snap-core-apps.catalog" and .state == "uploaded")
+            ' <<<"$release" >/dev/null; then
+              echo "The latest catalog already contains this entries tree."
+              exit 0
+            fi
+            test "$sequence" -lt "$GITHUB_RUN_NUMBER"
+          elif [[ "$latest" != HTTP/*' 404 '* ]]; then
+            exit 1
+          fi
           git show "$commit:scripts/catalog.mjs" > "$RUNNER_TEMP/catalog.mjs"
           git sparse-checkout set --cone entries
           git checkout --detach "$commit"
@@ -62,7 +74,5 @@ jobs:
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$COMMIT"
           tag="catalog-$GITHUB_RUN_NUMBER"
-          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq '.[0].tag_name // ""')"
-          if [[ "$latest" =~ ^catalog-([0-9]+)$ ]]; then test "${BASH_REMATCH[1]}" -lt "$GITHUB_RUN_NUMBER"; fi
           gh release create "$tag" "$RUNNER_TEMP/snap-core-apps.catalog" --repo "$GITHUB_REPOSITORY" \
             --target "$COMMIT" --title "Catalog $GITHUB_RUN_NUMBER" --notes "Catalog entries tree $TREE" --latest

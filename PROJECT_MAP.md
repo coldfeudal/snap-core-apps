@@ -1,5 +1,7 @@
 # Snap Core app catalog
 
+- `.github/ISSUE_TEMPLATE/catalog-report.yml` — Structured reports for published listings.
+
 - `.github/workflows/`
   - `submissions.yml` — Validates data-only pull requests and commits their verified records when enabled.
   - `publish.yml` — Signs a snapshot from the current catalog and publishes it as a release asset.

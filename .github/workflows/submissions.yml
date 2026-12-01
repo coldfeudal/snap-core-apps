@@ -14,11 +14,28 @@ jobs:
   validate:
     if: github.event.pull_request.base.ref == 'main' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       record: ${{ steps.validate.outputs.record }}
     steps:
+      - name: Reject unrelated or stale submissions before fetching Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ && "$PR_NUMBER" =~ ^[0-9]+$ ]]
+          head="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq 'select(.changed_files == 1 and .state == "open" and (.draft | not)) | .head.sha')"
+          if [[ "$head" != "$HEAD_SHA" ]]; then
+            echo 'Submit one changed catalog record in an open, ready pull request.'
+            exit 1
+          fi
+
       - name: Validate one signed record from Git objects
         id: validate
         env:
@@ -45,6 +62,7 @@ jobs:
     needs: validate
     if: vars.CATALOG_AUTO_MERGE == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write

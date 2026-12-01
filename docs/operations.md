@@ -16,7 +16,8 @@ run `git sparse-checkout add entries/ab`. The built index is a release asset.
 ## Trust and publication
 
 The listing record binds an Ed25519 public key to the package and metadata.
-Submission automation reads only Git objects, trusts the validator at the
+Submission automation preflights the PR head and changed-file count with
+GitHub, reads only Git objects from contributor branches, trusts the validator at the
 base revision, and restricts a PR to one regular JSON record. The write job
 checks the PR head and commits only those validated bytes. GitHub checks the
 expected `main` revision as part of the branch update. If it moved, the
@@ -28,6 +29,14 @@ commit instead of importing the contributor branch's history.
 [main ruleset](https://github.com/coldfeudal/snap-core-apps/rules/28513250)
 protects the branch from deletion and force pushes and allows the workflow's
 fast-forward commits.
+
+Each validation or write job has a five-minute deadline. Each submission
+changes at most one 8 KiB record. The registry admits at most 10,000
+reserved IDs, including delisted IDs. It still accepts updates to existing
+active records at capacity. These bounds protect individual runs and the
+index. GitHub accounts alone do not prevent coordinated spam. Maintainers can
+turn off automatic acceptance with `CATALOG_AUTO_MERGE=false` and use
+GitHub's repository interaction limits during a flood.
 
 The publishing workflow reads the current protected `main`, uses the
 `SNAP_CATALOG_SIGNING_KEY` repository secret, and writes the signed index to a
@@ -43,11 +52,32 @@ UTF-8 JSON. The registry uses `SNAPCAT1` for the basic index and `SNAPCAT2`
 when a listing includes a pinned details reference.
 The JSON contains `schema`, monotonic `sequence` and `entries`. Future
 incompatible formats keep the signature framing and advance the format
-number, so an older client can authenticate the update notice. Roll back
-listings by publishing the corrected entry set with a higher sequence.
-For delisting, maintainers can add `revocations/<app-hash>.json` on `main`.
-The presence of the file excludes the ID from the next index and stops
-new submissions for it. Keep the original record and its history.
+number, so an older client can authenticate the update notice. Publication
+checks GitHub's latest stable release independently of app prereleases.
+
+## Reports, delisting and recovery
+
+[Report a catalog listing](https://github.com/coldfeudal/snap-core-apps/issues/new?template=catalog-report.yml)
+with its app ID, version and public evidence. Reports are public and
+maintainers review them. Delisting affects discovery after clients fetch the
+new index. Installed packages and offline copies remain on the device.
+
+1. Find the record at `entries/<prefix>/<app-hash>.json`. Its filename is the
+   SHA-256 of the UTF-8 app ID. Add `revocations/<app-hash>.json` containing
+   `{}` in a new maintainer commit on `main`. Keep the original entry.
+2. Dispatch **Publish signed catalog** from `main` for an immediate delisting.
+   The signed release excludes the app and submission validation rejects
+   later changes to its record while the marker exists.
+3. If the delisting was a mistake, revert the marker commit and dispatch
+   again. This restores the original publisher and version under a higher
+   index sequence.
+
+For a bad app release, delist it or have the publisher ship the fix with a
+newer signed package version. For a bad index, correct the inputs on
+`main` and publish a fresh snapshot with a higher sequence. Keep the
+existing releases and the publisher's version history. Clients with a
+verified snapshot reject earlier sequences and conflicting bytes at the
+same sequence.
 
 ## Publisher recovery and ownership
 

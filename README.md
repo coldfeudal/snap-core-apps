@@ -6,6 +6,7 @@ Snap Core uses for discovery.
 
 - [Publish an app](docs/publish.md)
 - [Catalog operations and sparse checkout](docs/operations.md)
+- [Report a catalog listing](https://github.com/coldfeudal/snap-core-apps/issues/new?template=catalog-report.yml)
 - [Project map](PROJECT_MAP.md)
 
 An accepted listing confirms the publisher's record passed automated
