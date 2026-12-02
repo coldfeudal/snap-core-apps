@@ -72,11 +72,74 @@ Keys contain lowercase letters, digits, underscores or hyphens, start with
 a letter or digit, and contain at most 63 characters. The user can keep or
 delete app data when uninstalling.
 
-For each local iteration, rebuild the web assets, increase the package
-version and rebuild with the same signing key. Install the new package
-through **Установить из файла**. Replacing an installed app with changed
-bytes requires a newer version. Use the same ID and signing key to retain
-private data across updates. A dedicated hot-reload mode is planned.
+### Run a development workspace
+
+In Core, open **Настройки → Разработка приложений**, enable developer mode,
+and choose the directory containing `snapp.json`. Choose one of these setups:
+
+- **Local build.** Leave the server URL blank and choose the directory
+  containing the built HTML entry and assets. You can try this with
+  `examples/timer`. Enter optional watch patterns relative to the chosen
+  directory, one per line, such as `assets/**/*.js` and `index.html`.
+  Core groups matching writes and reloads the app window. With no patterns,
+  launch the workspace again to pick up changes.
+- **Vite HMR.** Choose the directory with the manifest and start Vite on an
+  explicit loopback address, for example `npm run dev -- --host 127.0.0.1`
+  in a project whose `dev` script starts Vite. Enter the exact page URL,
+  such as `http://127.0.0.1:5173/`. IPv6 loopback (`[::1]`) also works.
+  Keep the HMR WebSocket on the same host and port as the page.
+
+Start the workspace from settings. It uses the sandbox and SDK, with automatic
+temporary grants for declared notifications and alerts. For grant and
+revocation tests, use a regular installation. The installed copy can run
+alongside the workspace with the same ID and has separate data and grants.
+The workspace retains SDK data when reopened with the same directory and ID.
+Restart it after changing `snapp.json`. Closing it releases its windows and
+watcher. After restarting Core, start the workspace explicitly from settings.
+
+### Package a local installation
+
+Build your web assets into a directory containing `snapp.json` and its HTML
+entry. Use the same signing key and app ID for each version, and increase the
+numeric version whenever you package changed files. Build and verify it with
+`snapp app build ./dist ../publisher.pem ../timer.snapp` and
+`snapp app inspect ../timer.snapp`, then install through **Установить из файла**.
+The same package and permission review are used for locally installed updates.
+
+### Test signed updates on a development channel
+
+Use a test registry with the catalog scripts and a separate Ed25519 index key.
+Keep both private keys outside Git. Build the first signed package and prepare
+its listing with the [author CLI](#prepare-a-release-with-the-author-cli). Commit
+the prepared `entries/` record to the test registry. The entry can point to
+a pinned GitHub commit, a GitHub Release asset, or a package on the same HTTPS
+host as the index. Save and serve each signed snapshot at the same HTTPS
+URL on the default port. From the test registry in a POSIX shell:
+
+```sh
+node scripts/pack-app.mjs keygen ../dev-index.pem
+node scripts/catalog.mjs snapshot HEAD 1 ../dev.catalog < ../dev-index.pem
+node -e "const fs = require('node:fs'); const crypto = require('node:crypto'); console.log(crypto.createPublicKey(fs.readFileSync(process.argv[1])).export({format:'der',type:'spki'}).toString('base64'))" ../dev-index.pem
+```
+
+Generate the index key once. Use the printed base64 public key and the
+`publisher` fingerprint from `snapp app inspect` in
+**Настройки → Разработка приложений → Канал обновлений для разработки**.
+Enter the app ID and HTTPS index URL. Save, select **Проверить обновления**
+to download, and select **Запустить dev-сборку**. Automatic checks are opt-in
+and run at launch and hourly while that development package is open. An update
+is used on the next launch. The channel keeps its own package and SDK data
+alongside the workspace and normal installations.
+
+In PowerShell, pass the private key to the snapshot command with
+`Get-Content -Raw ../dev-index.pem | node scripts/catalog.mjs snapshot HEAD 1 ../dev.catalog`.
+
+For the next update, build with the same app signing key and ID and a higher
+app version. Prepare and commit the updated publisher record, and sign a
+snapshot with a higher sequence using the original index key. If the download
+fails or is interrupted, launch the last verified version, repair the host or
+listing, and check again. A listing repair requires a higher index sequence.
+For a regression in the package itself, publish the fix as a higher app version.
 
 ## Publish a listing
 
