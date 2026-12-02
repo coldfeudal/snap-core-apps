@@ -1,5 +1,29 @@
 # Build and publish a Snap Core app
 
+## Author CLI
+
+With Node.js 22.12 or later, install the `snapp` command directly from the
+public repository, or use `npm ci` in a checkout.
+
+```sh
+npm install -g github:coldfeudal/snap-core-apps
+snapp
+snapp --help
+snapp app build ./dist ./publisher.pem ./timer.snapp
+snapp release prepare ./timer.snapp ./publisher.pem ./listing.json ./submission
+snapp invite encrypt ./private/timer.snapp-invites.json ./timer.snapp ./publisher.pem ./release
+```
+
+In an interactive terminal, run `snapp` without arguments to choose an
+operation and enter its inputs one at a time. Enter paths without quotes in
+the menu. Use subcommands and arguments in shell scripts or CI. Each group
+has its own help, for example `snapp invite --help`. To run from a checkout
+after `npm ci`, use `npm run snapp -- app inspect ./timer.snapp`.
+
+The standalone `node scripts/*.mjs …` commands in this guide are also
+available. They accept the same arguments as before and run without
+installing any JavaScript dependencies. Release uploads require GitHub CLI.
+
 ## Run the timer locally
 
 Use an installed or development build of Snap Core with App API 1, plus

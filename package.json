@@ -1,0 +1,32 @@
+{
+  "name": "@coldfeudal/snapp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Build, publish and distribute Snap Core apps",
+  "repository": "github:coldfeudal/snap-core-apps",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "bin": {
+    "snapp": "./scripts/snapp.mjs"
+  },
+  "files": [
+    "scripts/snapp.mjs",
+    "scripts/pack-app.mjs",
+    "scripts/publish-app.mjs",
+    "scripts/invite-app.mjs",
+    "scripts/catalog.mjs",
+    "docs/publish.md"
+  ],
+  "scripts": {
+    "snapp": "node scripts/snapp.mjs",
+    "pack-app": "node scripts/pack-app.mjs",
+    "publish-app": "node scripts/publish-app.mjs",
+    "invite-app": "node scripts/invite-app.mjs",
+    "catalog": "node scripts/catalog.mjs",
+    "test": "node --test scripts/author-tools.test.mjs"
+  },
+  "dependencies": {
+    "commander": "15.1.0"
+  }
+}

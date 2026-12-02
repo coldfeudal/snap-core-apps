@@ -5,3 +5,4 @@
 *.snapp-invites.json
 *.snapp-invites.json.*
 .local/
+node_modules/

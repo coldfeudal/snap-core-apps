@@ -5,6 +5,7 @@ host their signed packages. The catalog release contains the signed index
 Snap Core uses for discovery.
 
 - [Build and publish an app](docs/publish.md)
+- [Install and run the author CLI](docs/publish.md#author-cli)
 - [Create and revoke invitations](docs/publish.md#test-encrypted-invitations)
 - [App API 1](docs/sdk/v1.md)
 - [Catalog operations and sparse checkout](docs/operations.md)

@@ -33,7 +33,9 @@ test("prepare two signed releases and revoke one invitation for future builds", 
     const manifestFile = join(app, "snapp.json");
     const manifest = JSON.parse(await readFile(manifestFile, "utf8"));
     await writeFile(manifestFile, JSON.stringify({ ...manifest, version: "1.1.0" }));
-    command("pack-app.mjs", ["build", app, key, package2]);
+    command("snapp.mjs", ["app", "build", app, key, package2]);
+    assert.equal(command("snapp.mjs", ["app", "inspect", package2]), command("pack-app.mjs", ["inspect", package2]));
+    assert.match(command("snapp.mjs", ["invite", "--help"]), /revoke <state\.snapp-invites\.json> <label>/);
 
     const listing = join(root, "listing.json");
     const outputs = [];
@@ -43,7 +45,9 @@ test("prepare two signed releases and revoke one invitation for future builds", 
         source: { kind: "release", repository: "example/binaries", tag: `test-${index}`, asset: `timer-1.${index}.0.snapp` },
       }));
       const stage = join(root, `listing-${index}`);
-      const name = command("publish-app.mjs", ["prepare", packageFile, key, listing, stage]);
+      const name = index === 0
+        ? command("publish-app.mjs", ["prepare", packageFile, key, listing, stage])
+        : command("snapp.mjs", ["release", "prepare", packageFile, key, listing, stage]);
       const record = JSON.parse(await readFile(resolve(stage, name), "utf8"));
       assert.equal(record.entry.version, `1.${index}.0`);
       assert.equal(record.entry.digest, JSON.parse(command("pack-app.mjs", ["inspect", packageFile])).digest);
@@ -68,7 +72,7 @@ test("prepare two signed releases and revoke one invitation for future builds", 
     invite("export", state, "bob", retained);
     const first = join(root, "encrypted-1");
     const access1 = join(first, invite("encrypt", state, package1, key, first));
-    invite("revoke", state, "alice");
+    command("snapp.mjs", ["invite", "revoke", state, "alice"]);
     const second = join(root, "encrypted-2");
     const access2 = join(second, invite("encrypt", state, package2, key, second));
     command("invite-app.mjs", ["export", state, "alice", join(root, "gone.snapp-invite")], /does not exist/);

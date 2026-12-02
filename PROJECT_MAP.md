@@ -22,6 +22,8 @@
 - `scripts/publish-app.mjs` — Prepares signed catalog records from verified packages and uploads public release assets.
 - `scripts/invite-app.mjs` — Manages local invitations and encrypts, decrypts and uploads invitation-only release assets.
 - `scripts/author-tools.test.mjs` — Isolated publisher preparation, rotation and tamper checks.
+- `scripts/snapp.mjs` — Installable author command and interactive menu over the standalone scripts.
+- `package.json`, `package-lock.json` — Author command, npm scripts and pinned CLI dependency.
 - `.gitignore` — Excludes private keys, local packages and generated indexes.
 - `README.md` — Catalog purpose and quick links.
 - `PROJECT_MAP.md` — Tracked files and record layout.
