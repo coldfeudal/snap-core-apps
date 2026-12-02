@@ -74,26 +74,28 @@ delete app data when uninstalling.
 
 ### Run a development workspace
 
-In Core, open **Настройки → Разработка приложений**, enable developer mode,
-and choose the directory containing `snapp.json`. Choose one of these setups:
+In Core, open **Настройки → Разработка приложения** and enable developer
+mode. Choose one of these setups:
 
-- **Local build.** Leave the server URL blank and choose the directory
-  containing the built HTML entry and assets. You can try this with
-  `examples/timer`. Enter optional watch patterns relative to the chosen
-  directory, one per line, such as `assets/**/*.js` and `index.html`.
-  Core groups matching writes and reloads the app window. With no patterns,
-  launch the workspace again to pick up changes.
-- **Vite HMR.** Choose the directory with the manifest and start Vite on an
-  explicit loopback address, for example `npm run dev -- --host 127.0.0.1`
-  in a project whose `dev` script starts Vite. Enter the exact page URL,
-  such as `http://127.0.0.1:5173/`. IPv6 loopback (`[::1]`) also works.
-  Keep the HMR WebSocket on the same host and port as the page.
+- **Local HTML.** Select the entry file, such as `examples/timer/index.html`.
+  Core serves relative assets from the containing directory and uses the
+  app identity and capabilities from a sibling `snapp.json` when present.
+  An empty watch list watches the selected entry and JS, MJS and CSS files.
+  Add relative patterns such as `assets/**/*.js` to replace the defaults.
+  Core groups matching writes and reloads the app window.
+- **Site.** Enter the exact page URL. HTTP is available on localhost
+  and loopback IPs. For a hosted site, use HTTPS and a valid certificate.
+  Serve assets from the same origin. For Vite, run
+  `npm run dev -- --host 127.0.0.1` if your dev script starts Vite, and
+  enter the URL it prints. Keep HMR on the same host and port as the page.
 
 Start the workspace from settings. It uses the sandbox and SDK, with automatic
-temporary grants for declared notifications and alerts. For grant and
+temporary grants for declared notifications and alerts. A standalone HTML file
+without a manifest, or a site, gets a separate development identity and these two
+capabilities. For grant and
 revocation tests, use a regular installation. The installed copy can run
 alongside the workspace with the same ID and has separate data and grants.
-The workspace retains SDK data when reopened with the same directory and ID.
+The workspace retains SDK data when reopened with the same file or site origin.
 Restart it after changing `snapp.json`. Closing it releases its windows and
 watcher. After restarting Core, start the workspace explicitly from settings.
 
@@ -124,7 +126,7 @@ node -e "const fs = require('node:fs'); const crypto = require('node:crypto'); c
 
 Generate the index key once. Use the printed base64 public key and the
 `publisher` fingerprint from `snapp app inspect` in
-**Настройки → Разработка приложений → Канал обновлений для разработки**.
+**Настройки → Разработка приложения → Канал обновлений для разработки**.
 Enter the app ID and HTTPS index URL. Save, select **Проверить обновления**
 to download, and select **Запустить dev-сборку**. Automatic checks are opt-in
 and run at launch and hourly while that development package is open. An update
