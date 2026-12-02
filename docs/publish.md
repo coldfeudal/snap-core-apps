@@ -125,3 +125,62 @@ or an older one.
 Run your local package in Snap Core before submitting it. See
 [catalog operations](operations.md#reports-delisting-and-recovery) for
 listing reports and publisher recovery.
+
+## Prepare a release with the author CLI
+
+Put `namespace`, `description`, `tags` and `source` in a listing JSON file.
+Optional `image` and `details` use the references above. The CLI fills the
+remaining fields from the verified signed package and writes the record under
+its expected `entries/` path in a fresh staging directory.
+
+```sh
+node scripts/publish-app.mjs prepare ../timer.snapp ../publisher.pem ../listing.json ../submission
+```
+
+For a public GitHub Release, create the release tag in the destination
+repository and sign in to GitHub CLI. Use `publish` instead of `prepare` to
+also upload the named asset. The local filename must match `source.asset`.
+If upload fails, verify what GitHub received before retrying or submitting
+the prepared record. Copy that one record into your catalog fork and open a
+PR. An update uses a higher package version, a fresh staging directory and
+the same app ID, publisher key and catalog record path.
+
+## Test encrypted invitations
+
+The invitation CLI works with Node.js 22.12 or later and uses the signed
+`.snapp` from the packer. This workflow installs via **Установить из файла**
+after the recipient decrypts the package locally. It covers the author
+workflow while catalog discovery, automatic encrypted updates and
+`snapp://` imports are planned in Core.
+
+```sh
+node scripts/invite-app.mjs init ../private/timer.snapp-invites.json ../timer-1.0.0.snapp
+node scripts/invite-app.mjs issue ../private/timer.snapp-invites.json alice
+node scripts/invite-app.mjs export ../private/timer.snapp-invites.json alice ../private/alice.snapp-invite
+node scripts/invite-app.mjs encrypt ../private/timer.snapp-invites.json ../timer-1.0.0.snapp ../publisher.pem ../release-1
+```
+
+Create the private directory outside the checkout and keep it accessible
+only to the publisher. Back up the local state and signing key. The state
+contains the active invitation secrets. Send each invitation file privately
+to its recipient. The release output holds two files with opaque filenames.
+Upload those files to an existing GitHub Release in your binaries repository
+with `upload`, or upload them together to your own HTTPS host.
+
+```sh
+node scripts/invite-app.mjs upload ../release-1/<revision>.access.json owner/binaries preview-1
+node scripts/invite-app.mjs decrypt alice.snapp-invite <revision>.access.json timer.snapp
+```
+
+Recipients download both files into the same directory. To withdraw access,
+run `revoke <state.snapp-invites.json> alice`, then run `encrypt` again with
+a new output directory and upload the new pair. Each encryption creates a
+fresh content key, so remaining recipients can use their previous invitation
+files and the removed invitation cannot decrypt the new pair. Old assets
+already obtained by a recipient can still be opened and redistributed.
+
+The access file exposes the publisher's verification key, opaque IDs and
+the number of active invitations. The title, real app ID and version are
+inside authenticated encrypted metadata. Use opaque tags and release titles
+when those details should stay private. The hosting account and asset sizes
+are still visible to anyone who can view the release.

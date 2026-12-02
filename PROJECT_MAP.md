@@ -19,6 +19,9 @@
   - `snapp.json` — App manifest
 - `scripts/catalog.mjs` — Standalone schema, publisher proof and index tool built from the Snap Core contract.
 - `scripts/pack-app.mjs` — Standalone publisher key generator and signed package builder.
+- `scripts/publish-app.mjs` — Prepares signed catalog records from verified packages and uploads public release assets.
+- `scripts/invite-app.mjs` — Manages local invitations and encrypts, decrypts and uploads invitation-only release assets.
+- `scripts/author-tools.test.mjs` — Isolated publisher preparation, rotation and tamper checks.
 - `.gitignore` — Excludes private keys, local packages and generated indexes.
 - `README.md` — Catalog purpose and quick links.
 - `PROJECT_MAP.md` — Tracked files and record layout.

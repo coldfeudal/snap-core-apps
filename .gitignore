@@ -1,4 +1,7 @@
 *.pem
 *.snapp
 *.catalog
+*.snapp-invite
+*.snapp-invites.json
+*.snapp-invites.json.*
 .local/
