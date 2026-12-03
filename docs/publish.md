@@ -20,9 +20,9 @@ the menu. Use subcommands and arguments in shell scripts or CI. Each group
 has its own help, for example `snapp invite --help`. To run from a checkout
 after `npm ci`, use `npm run snapp -- app inspect ./timer.snapp`.
 
-The standalone `node scripts/*.mjs …` commands in this guide are also
-available. They accept the same arguments as before and run without
-installing any JavaScript dependencies. Release uploads require GitHub CLI.
+Run the standalone `node scripts/*.mjs` commands from a catalog checkout.
+They run without installing JavaScript dependencies. Release uploads require
+GitHub CLI.
 
 ## Run the timer locally
 
@@ -197,10 +197,11 @@ secrets, private URLs and personal information from logs and repro code.
    Create a branch in your fork from the catalog's current `main`, commit only
    that JSON file, and open a PR from your branch to
    `coldfeudal/snap-core-apps:main`. Choose any branch name in your fork.
-   If the catalog's `main` advances while the request is being checked, update
-   your branch from it and push to retry. The workflow logs the commit that
-   accepted the record and closes the PR. You can then delete the branch in
-   your fork and keep the fork for later submissions.
+   If the workflow reports that the base revision moved, sync your branch
+   with the catalog's `main` and push again. On acceptance, the workflow logs
+   the catalog commit and closes the PR. The listing appears in
+   Snap Core after publication and refresh of the signed index. You can
+   delete the submission branch and reuse the fork for later updates.
 4. To publish an update, repeat with the same app ID, GitHub account and
    publisher key. Increment the version and replace that same record.
 
@@ -257,9 +258,23 @@ or contain up to 20 versions in descending order, ending at the earliest
 release you want to show. The newest note can describe the listed version
 or an older one.
 
-Run your local package in Snap Core before submitting it. See
-[catalog operations](operations.md#reports-delisting-and-recovery) for
-listing reports and publisher recovery.
+Run your local package in Snap Core before submitting it. Catalog validation
+checks the listing and publisher signature. Snap Core verifies the signed
+package on download. If you host it externally, your host can see the
+connecting IP when a user agrees to download it.
+
+## Publisher recovery and ownership
+
+The app ID is bound to the publisher namespace and signing key. Recover a
+lost signing key from backup or recover access to the publisher account
+through GitHub before submitting updates. A team can keep the app ID during
+a handover while it retains authorized control of the same account and key.
+
+If a signing key is compromised, [report the listing](https://github.com/coldfeudal/snap-core-apps/issues/new?template=catalog-report.yml)
+and ask for delisting. If the key is lost without a backup or the publisher
+namespace changes, publish with a new app ID and key. Users install the new
+app separately. Snap Core reserves the previous app's retained data for its
+original publisher.
 
 ## Prepare a release with the author CLI
 

@@ -1,4 +1,7 @@
-# Catalog operations
+# Catalog maintainer guide
+
+Use this guide to operate the registry, publish signed indexes and handle
+delisting. To submit an app, see the [publisher guide](publish.md#publish-a-listing).
 
 ## Sparse checkout
 
@@ -64,21 +67,6 @@ incompatible formats keep the signature framing and advance the format
 number, so an older client can authenticate the update notice. Publication
 checks GitHub's latest stable release independently of app prereleases.
 
-## Submission branches
-
-[Publishers submit from their own forks](publish.md#publish-a-listing).
-Push access to the catalog is reserved for its maintainers and authorized
-automation. A fork PR gives its author a place to update the proposed JSON
-until the submission is accepted. The author manages their fork and its
-branches. The workflow leaves them alone.
-
-Maintainers can use a temporary branch in the catalog repository for an
-internal test. The `codex/catalog-*` prefix came from the timer test branches.
-The cleanup rule applies only to branches with that prefix in this repository.
-After acceptance, the workflow deletes one if its tip still matches the
-accepted head and no open PR uses it. Closed submissions without an acceptance
-commit are reviewed individually before their temporary branches are deleted.
-
 ## Reports, delisting and recovery
 
 [Report a catalog listing](https://github.com/coldfeudal/snap-core-apps/issues/new?template=catalog-report.yml)
@@ -103,18 +91,5 @@ existing releases and the publisher's version history. Clients with a
 verified snapshot reject earlier sequences and conflicting bytes at the
 same sequence.
 
-## Publisher recovery and ownership
-
-An app ID is permanently bound to its namespace and signing key in this
-format. Recover a lost signing key from a backup and recover GitHub access
-through GitHub before submitting updates. A team handover can preserve the
-same app ID only if the existing namespace and key remain under authorized
-control. If the key is compromised, ask the maintainers to delist the app.
-If the key is lost without a backup or the publisher namespace changes,
-publish under a new ID with a new key. Users install that app separately.
-Core enforces the original publisher on installed apps and when reusing
-retained data, so editing the catalog alone cannot transfer either.
-
-Catalog CI validates metadata and publisher proof without downloading an
-app's payload. Snap Core verifies the actual package when a user downloads
-it. An external host can learn the connecting IP once the user consents.
+See [publisher recovery and ownership](publish.md#publisher-recovery-and-ownership)
+for lost keys, account access and team handovers.

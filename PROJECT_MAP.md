@@ -8,7 +8,7 @@
   - `publish.yml` — Signs a snapshot from the current catalog and publishes it as a release asset.
 - `docs/`
   - `publish.md` — App authors' package and submission guide.
-  - `operations.md` — Feed trust, activation, sparse checkout and catalog recovery.
+  - `operations.md` — Maintainer guide for publishing signed indexes, sparse checkout and delisting.
   - `sdk/` — Versioned references and standalone type declarations generated from the Core app bridge.
     - `v1.d.ts`
     - `v1.md`
