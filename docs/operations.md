@@ -25,6 +25,10 @@ publisher updates the PR branch and the next validation uses the new base.
 On success the workflow logs the catalog commit SHA and closes the matching
 PR. GitHub displays it as closed because the workflow creates a catalog
 commit instead of importing the contributor branch's history.
+Use `codex/catalog-*` for disposable in-repository submission branches. After
+acceptance, the workflow deletes such a branch if it still points at the
+accepted head and no open PR uses it. Fork branches, other branch names and
+branches with newer commits stay in place.
 `CATALOG_AUTO_MERGE=true` enables writes by the workflow. The
 [main ruleset](https://github.com/coldfeudal/snap-core-apps/rules/28513250)
 protects the branch from deletion and force pushes and allows the workflow's
