@@ -1,6 +1,7 @@
 # Snap Core app catalog
 
 - `.github/ISSUE_TEMPLATE/catalog-report.yml` — Structured reports for published listings.
+- `.github/ISSUE_TEMPLATE/sdk-capability.yml` — SDK capability requests with behavior, workload and permission requirements.
 
 - `.github/workflows/`
   - `submissions.yml` — Validates data-only pull requests and commits their verified records when enabled.

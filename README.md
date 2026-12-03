@@ -9,6 +9,7 @@ Snap Core uses for discovery.
 - [Install and run the author CLI](docs/publish.md#author-cli)
 - [Create and revoke invitations](docs/publish.md#test-encrypted-invitations)
 - [App API 1](docs/sdk/v1.md)
+- [Request an SDK capability](docs/publish.md#request-an-sdk-capability)
 - [Catalog operations and sparse checkout](docs/operations.md)
 - [Report a catalog listing](https://github.com/coldfeudal/snap-core-apps/issues/new?template=catalog-report.yml)
 - [Project map](PROJECT_MAP.md)

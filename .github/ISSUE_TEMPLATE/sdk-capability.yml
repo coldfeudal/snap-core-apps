@@ -1,0 +1,39 @@
+name: Request a Snap Core capability
+description: Propose a new SDK operation or an extension to an existing one.
+title: "[SDK] "
+body:
+  - type: textarea
+    id: gap
+    attributes:
+      label: What is missing?
+      description: Describe the app feature, the current SDK operations you tried, and where they fall short. Include your Core and SDK versions.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why does the app need this?
+      description: Explain the user task and what the app would do if this capability were unavailable.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What behavior should Core provide?
+      description: Give one example from request to result. Where applicable, cover inputs, outputs, errors, cancellation, app exit, and grant revocation.
+    validations:
+      required: true
+  - type: textarea
+    id: performance
+    attributes:
+      label: Expected workload
+      description: Estimate typical and peak frequency, concurrent calls, data size, and any latency or streaming needs. Estimates are fine.
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Permissions and security
+      description: Identify the resources and data involved, the minimum permission the app needs, and how Core should handle user denial, revocation, and access by another app. Omit credentials, private URLs, and personal data.
+    validations:
+      required: true

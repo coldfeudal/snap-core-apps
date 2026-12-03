@@ -143,6 +143,31 @@ fails or is interrupted, launch the last verified version, repair the host or
 listing, and check again. A listing repair requires a higher index sequence.
 For a regression in the package itself, publish the fix as a higher app version.
 
+## Request an SDK capability
+
+Open a [capability request](https://github.com/coldfeudal/snap-core-apps/issues/new?template=sdk-capability.yml)
+when the SDK lacks an operation or when an existing operation cannot support
+your app's workflow. Include enough detail for a maintainer to reproduce the
+gap and check the proposed behavior.
+
+- Name the missing operation, the SDK and Core versions you tested, and the
+  existing operations you tried.
+- Explain the user task and which part of the app depends on this behavior.
+  Mention any workable fallback and where it falls short.
+- Give a small example with inputs, outputs and the expected behavior on error,
+  cancellation, app exit and permission revocation where applicable.
+- Estimate typical and peak usage. Include call frequency, concurrent calls,
+  data size, and any latency or streaming requirements that affect the feature.
+- Specify the minimum permission and resource scope. Describe what happens
+  when the user declines or revokes access, what data crosses the app boundary,
+  and whether another app can see or change it.
+
+For example, an app that imports photos could request read-only access to one
+user-selected folder and change events while the window is open. The request
+could state that a burst of 200 renamed files should arrive in batches and that
+watching stops immediately when access is revoked. Use sample data and scrub
+secrets, private URLs and personal information from logs and repro code.
+
 ## Publish a listing
 
 1. Host the signed `.snapp` at a pinned GitHub commit, in a GitHub Release
