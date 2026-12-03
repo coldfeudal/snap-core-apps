@@ -18,6 +18,9 @@ async function prepare(packageFile, keyFile, listingFile) {
   const inspect = fileURLToPath(new URL("pack-app.mjs", import.meta.url));
   const attest = fileURLToPath(new URL("catalog.mjs", import.meta.url));
   const { manifest, publisher, digest, bytes } = JSON.parse(run(process.execPath, [inspect, "inspect", packageFile]).stdout);
+  if (manifest.capabilities.some((capability) => capability === "background" || capability === "internet")) {
+    throw new Error("The public catalog does not yet support background or internet capabilities. Distribute this signed .snapp directly.");
+  }
   const listing = JSON.parse(await readFile(listingFile, "utf8"));
   if (!listing || typeof listing !== "object" || Array.isArray(listing)) throw new Error("Expected a listing object.");
   const { id, name, version, coreApi, capabilities } = manifest;

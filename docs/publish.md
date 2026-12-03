@@ -72,6 +72,22 @@ Keys contain lowercase letters, digits, underscores or hyphens, start with
 a letter or digit, and contain at most 63 characters. The user can keep or
 delete app data when uninstalling.
 
+### Package a background service
+
+For direct distribution to a Core build with background support, add
+`"background"` to `capabilities` and add a manifest field such as
+`"background": {"entry":"service.mjs","intervalMinutes":15}`. Include the
+referenced JS or MJS file in the bundle. The schedule accepts whole minutes
+from 5 through 1440. In Core, grant the background capability and enable the
+schedule in the installed app's settings. The service uses
+`window.snapBackground` for private data and granted notifications. Call
+`window.snapBackground.finish()` when the work is done.
+
+Use the same build and inspect commands for these signed `.snapp` files.
+The current public catalog accepts listings with `notifications` and `alerts`.
+Distribute packages declaring `background` or `internet` directly to compatible
+Core builds until the public feed supports those capabilities.
+
 ### Run a development workspace
 
 In Core, open **Настройки → Разработка приложения** and enable developer

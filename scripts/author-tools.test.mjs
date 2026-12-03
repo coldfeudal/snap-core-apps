@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -19,6 +20,43 @@ function command(script, args, expectedError) {
   }
   return stdout.trim();
 }
+
+test("build and inspect background packages while protecting the legacy catalog", async () => {
+  const root = await mkdtemp(join(tmpdir(), "snap-background-package-"));
+  try {
+    const app = join(root, "app");
+    const key = join(root, "publisher.pem");
+    const packageFile = join(root, "service.snapp");
+    const manifestFile = join(app, "snapp.json");
+    const output = join(root, "submission");
+    await cp(fileURLToPath(new URL("../examples/timer/", import.meta.url)), app, { recursive: true });
+    command("pack-app.mjs", ["keygen", key]);
+    const timer = JSON.parse(await readFile(manifestFile, "utf8"));
+    const background = { entry: "service.mjs", intervalMinutes: 5 };
+    const manifest = { ...timer, capabilities: [...timer.capabilities, "background"], background };
+    const build = ["build", app, key, packageFile];
+
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, capabilities: timer.capabilities }));
+    command("pack-app.mjs", build, /must be declared together/);
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, background: { ...background, intervalMinutes: 4 } }));
+    command("pack-app.mjs", build, /Invalid background service/);
+    await writeFile(manifestFile, JSON.stringify(manifest));
+    command("pack-app.mjs", build, /нет модуля фоновой службы/);
+    assert.ok(!(await readdir(root)).includes("service.snapp"));
+
+    await writeFile(join(app, background.entry), "window.snapBackground.finish();");
+    command("snapp.mjs", ["app", ...build]);
+    const inspected = JSON.parse(command("snapp.mjs", ["app", "inspect", packageFile]));
+    assert.deepEqual(inspected.manifest, manifest);
+    assert.equal(inspected.digest, createHash("sha256").update(await readFile(packageFile)).digest("hex"));
+    for (const subcommand of ["prepare", "publish"]) {
+      command("publish-app.mjs", [subcommand, packageFile, key, join(root, "listing.json"), output], /public catalog does not yet support/);
+    }
+    assert.ok(!(await readdir(root)).includes("submission"));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("prepare two signed releases and revoke one invitation for future builds", async () => {
   const root = await mkdtemp(join(tmpdir(), "snap-author-tools-"));

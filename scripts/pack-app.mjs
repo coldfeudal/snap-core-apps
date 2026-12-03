@@ -8,6 +8,24 @@ import path from "node:path";
 
 // electron/appContract.ts
 var CORE_API_VERSION = 1;
+var MAX_FILE_EXPORT_BYTES = 64 * 1024;
+var MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
+var MAX_APP_DATA_BYTES = 1024 * 1024;
+var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
+var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
+var appCapabilities = [
+  "notifications",
+  "alerts",
+  "background",
+  "internet"
+];
+function validAppCapability(value) {
+  return appCapabilities.some((capability) => capability === value);
+}
+function parseAppCapabilities(capabilities) {
+  if (!Array.isArray(capabilities) || capabilities.length > appCapabilities.length || new Set(capabilities).size !== capabilities.length || !capabilities.every(validAppCapability)) throw new Error("Unsupported capability");
+  return capabilities;
+}
 function record(value) {
   return typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }
@@ -23,6 +41,11 @@ function validAppId(id) {
 function validAppVersion(version) {
   return typeof version === "string" && version.length <= 32 && /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version);
 }
+var UnsupportedAppManifestError = class extends Error {
+  constructor() {
+    super("\u0421\u0445\u0435\u043C\u0430 \u043C\u0430\u043D\u0438\u0444\u0435\u0441\u0442\u0430 \u043F\u0430\u043A\u0435\u0442\u0430 \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u044D\u0442\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 Snap Core.");
+  }
+};
 function parseManifest(value) {
   if (!record(value) || !keys(value, [
     "schemaVersion",
@@ -32,16 +55,17 @@ function parseManifest(value) {
     "entry",
     "coreApi",
     "capabilities",
-    "requiredCapabilities"
-  ]) || value.schemaVersion !== 1) throw new Error("Unsupported manifest schema");
+    "requiredCapabilities",
+    "background"
+  ]) || value.schemaVersion !== 1) throw new UnsupportedAppManifestError();
   const {
     id,
     name,
     version,
     entry,
     coreApi,
-    capabilities,
-    requiredCapabilities
+    requiredCapabilities,
+    background
   } = value;
   if (!validAppId(id)) throw new Error("Invalid app ID");
   if (!boundedText(name, 80) || !validAppVersion(version)) throw new Error("Invalid app name or version");
@@ -50,7 +74,13 @@ function parseManifest(value) {
     "min",
     "max"
   ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
-  if (!Array.isArray(capabilities) || capabilities.length > 2 || new Set(capabilities).size !== capabilities.length || capabilities.some((value2) => value2 !== "notifications" && value2 !== "alerts")) throw new Error("Unsupported capability");
+  const capabilities = parseAppCapabilities(value.capabilities);
+  let service;
+  if (background !== void 0) {
+    if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440) throw new Error("Invalid background service");
+    service = { entry: background.entry, intervalMinutes: background.intervalMinutes };
+  }
+  if (Boolean(service) !== capabilities.includes("background")) throw new Error("Background service and capability must be declared together");
   if (requiredCapabilities !== void 0 && (!Array.isArray(requiredCapabilities) || requiredCapabilities.length)) {
     throw new Error("This core API has no mandatory capabilities");
   }
@@ -64,9 +94,11 @@ function parseManifest(value) {
       min: coreApi.min,
       max: coreApi.max
     },
-    capabilities
+    capabilities,
+    ...service ? { background: service } : {}
   };
 }
+var dialogTags = new Set("blockquote br code div em h2 h3 li ol p pre span strong ul".split(" "));
 
 // electron/appPackage.ts
 import {
@@ -113,7 +145,7 @@ function appContentType(name) {
 function validPackagePath(name) {
   return name.length <= 240 && name.split("/").every((part) => /^[a-z0-9_-][a-z0-9._-]{0,99}$/i.test(part) && !part.endsWith(".") && !/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part));
 }
-async function readAppPackage(filename) {
+async function readAppPackageBytes(filename) {
   if (extname(filename).toLowerCase() !== `.${APP_PACKAGE_EXTENSION}`) throw new Error(`\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043F\u0430\u043A\u0435\u0442 .${APP_PACKAGE_EXTENSION}.`);
   const handle = await open(filename, "r");
   let bytes;
@@ -128,10 +160,18 @@ async function readAppPackage(filename) {
   } finally {
     await handle.close();
   }
-  return decodeAppPackage(bytes);
+  return bytes;
 }
-async function decodeAppPackage(bytes) {
-  if (bytes.length <= headerSize || bytes.length > MAX_APP_PACKAGE_BYTES) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u043F\u0430\u043A\u0435\u0442\u0430.");
+async function readAppPackage(filename) {
+  return decodeAppPackage(await readAppPackageBytes(filename));
+}
+var AppPackageDigestError = class extends Error {
+};
+async function decodeAppPackage(bytes, expectedDigest) {
+  if (bytes.length > MAX_APP_PACKAGE_BYTES) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u043F\u0430\u043A\u0435\u0442\u0430.");
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  if (expectedDigest !== void 0 && expectedDigest !== digest) throw new AppPackageDigestError();
+  if (bytes.length <= headerSize) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u043F\u0430\u043A\u0435\u0442\u0430.");
   if (!bytes.subarray(0, magic.length).equals(magic)) throw new Error("\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u043F\u0430\u043A\u0435\u0442\u0430.");
   const encodedKey = bytes.subarray(magic.length, magic.length + keySize);
   const signature = bytes.subarray(magic.length + keySize, headerSize);
@@ -180,10 +220,11 @@ async function decodeAppPackage(bytes) {
     files.set(name, buffer);
   }
   if (!files.has(manifest.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u0442\u043E\u0447\u043A\u0438 \u0432\u0445\u043E\u0434\u0430.");
+  if (manifest.background && !files.has(manifest.background.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u043C\u043E\u0434\u0443\u043B\u044F \u0444\u043E\u043D\u043E\u0432\u043E\u0439 \u0441\u043B\u0443\u0436\u0431\u044B.");
   return {
     manifest,
     files,
-    digest: createHash("sha256").update(bytes).digest("hex"),
+    digest,
     publisher: createHash("sha256").update(encodedKey).digest("hex")
   };
 }
