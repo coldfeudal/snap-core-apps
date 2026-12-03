@@ -83,10 +83,10 @@ schedule in the installed app's settings. The service uses
 `window.snapBackground` for private data and granted notifications. Call
 `window.snapBackground.finish()` when the work is done.
 
-Use the same build and inspect commands for these signed `.snapp` files.
-The current public catalog accepts listings with `notifications` and `alerts`.
-Distribute packages declaring `background` or `internet` directly to compatible
-Core builds until the public feed supports those capabilities.
+Use the same build, inspect and listing preparation commands for these
+signed `.snapp` files. Background and internet listings appear in the full
+catalog once maintainers enable extended submissions. Until then, distribute
+the packages directly to compatible Core builds.
 
 ### Run a development workspace
 

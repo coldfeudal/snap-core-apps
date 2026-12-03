@@ -21,7 +21,7 @@ function command(script, args, expectedError) {
   return stdout.trim();
 }
 
-test("build and inspect background packages while protecting the legacy catalog", async () => {
+test("build, inspect and prepare a signed background package listing", async () => {
   const root = await mkdtemp(join(tmpdir(), "snap-background-package-"));
   try {
     const app = join(root, "app");
@@ -49,10 +49,15 @@ test("build and inspect background packages while protecting the legacy catalog"
     const inspected = JSON.parse(command("snapp.mjs", ["app", "inspect", packageFile]));
     assert.deepEqual(inspected.manifest, manifest);
     assert.equal(inspected.digest, createHash("sha256").update(await readFile(packageFile)).digest("hex"));
-    for (const subcommand of ["prepare", "publish"]) {
-      command("publish-app.mjs", [subcommand, packageFile, key, join(root, "listing.json"), output], /public catalog does not yet support/);
-    }
-    assert.ok(!(await readdir(root)).includes("submission"));
+    const listing = join(root, "listing.json");
+    await writeFile(listing, JSON.stringify({
+      namespace: "example", description: "Test service", tags: ["timer"],
+      source: { kind: "release", repository: "example/binaries", tag: "test", asset: "service.snapp" },
+    }));
+    const record = command("snapp.mjs", ["release", "prepare", packageFile, key, listing, output]);
+    const signed = JSON.parse(await readFile(resolve(output, record), "utf8"));
+    assert.deepEqual(signed.entry.capabilities, manifest.capabilities);
+    assert.equal(signed.entry.digest, inspected.digest);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

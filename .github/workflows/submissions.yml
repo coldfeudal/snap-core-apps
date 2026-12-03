@@ -43,6 +43,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          EXTENDED_SUBMISSIONS: ${{ vars.CATALOG_EXTENDED_SUBMISSIONS }}
         shell: bash
         run: |
           set -euo pipefail
@@ -55,7 +56,9 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "$BASE_SHA" || git cat-file -e "$BASE_SHA^{commit}"
           git cat-file -e "$HEAD_SHA^{commit}"
           git show "$BASE_SHA:scripts/catalog.mjs" > "$RUNNER_TEMP/catalog.mjs"
-          record="$(node "$RUNNER_TEMP/catalog.mjs" validate "$BASE_SHA" "$HEAD_SHA" "$PR_AUTHOR")"
+          validator=validate-legacy
+          if [[ "$EXTENDED_SUBMISSIONS" == true ]]; then validator=validate; fi
+          record="$(node "$RUNNER_TEMP/catalog.mjs" "$validator" "$BASE_SHA" "$HEAD_SHA" "$PR_AUTHOR")"
           printf 'record=%s\n' "$record" >>"$GITHUB_OUTPUT"
 
   merge:

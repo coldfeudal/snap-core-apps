@@ -14,6 +14,24 @@ import {
 import { gzipSync as gzipSync2 } from "node:zlib";
 
 // electron/appContract.ts
+var MAX_FILE_EXPORT_BYTES = 64 * 1024;
+var MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
+var MAX_APP_DATA_BYTES = 1024 * 1024;
+var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
+var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
+var appCapabilities = [
+  "notifications",
+  "alerts",
+  "background",
+  "internet"
+];
+function validAppCapability(value) {
+  return appCapabilities.some((capability) => capability === value);
+}
+function parseAppCapabilities(capabilities) {
+  if (!Array.isArray(capabilities) || capabilities.length > appCapabilities.length || new Set(capabilities).size !== capabilities.length || !capabilities.every(validAppCapability)) throw new Error("Unsupported capability");
+  return capabilities;
+}
 function record(value) {
   return typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }
@@ -29,6 +47,11 @@ function validAppId(id) {
 function validAppVersion(version) {
   return typeof version === "string" && version.length <= 32 && /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version);
 }
+var UnsupportedAppManifestError = class extends Error {
+  constructor() {
+    super("\u0421\u0445\u0435\u043C\u0430 \u043C\u0430\u043D\u0438\u0444\u0435\u0441\u0442\u0430 \u043F\u0430\u043A\u0435\u0442\u0430 \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u044D\u0442\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 Snap Core.");
+  }
+};
 function parseManifest(value) {
   if (!record(value) || !keys(value, [
     "schemaVersion",
@@ -38,16 +61,17 @@ function parseManifest(value) {
     "entry",
     "coreApi",
     "capabilities",
-    "requiredCapabilities"
-  ]) || value.schemaVersion !== 1) throw new Error("Unsupported manifest schema");
+    "requiredCapabilities",
+    "background"
+  ]) || value.schemaVersion !== 1) throw new UnsupportedAppManifestError();
   const {
     id,
     name,
     version,
     entry,
     coreApi,
-    capabilities,
-    requiredCapabilities
+    requiredCapabilities,
+    background
   } = value;
   if (!validAppId(id)) throw new Error("Invalid app ID");
   if (!boundedText(name, 80) || !validAppVersion(version)) throw new Error("Invalid app name or version");
@@ -56,7 +80,13 @@ function parseManifest(value) {
     "min",
     "max"
   ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
-  if (!Array.isArray(capabilities) || capabilities.length > 2 || new Set(capabilities).size !== capabilities.length || capabilities.some((value2) => value2 !== "notifications" && value2 !== "alerts")) throw new Error("Unsupported capability");
+  const capabilities = parseAppCapabilities(value.capabilities);
+  let service;
+  if (background !== void 0) {
+    if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440) throw new Error("Invalid background service");
+    service = { entry: background.entry, intervalMinutes: background.intervalMinutes };
+  }
+  if (Boolean(service) !== capabilities.includes("background")) throw new Error("Background service and capability must be declared together");
   if (requiredCapabilities !== void 0 && (!Array.isArray(requiredCapabilities) || requiredCapabilities.length)) {
     throw new Error("This core API has no mandatory capabilities");
   }
@@ -70,9 +100,11 @@ function parseManifest(value) {
       min: coreApi.min,
       max: coreApi.max
     },
-    capabilities
+    capabilities,
+    ...service ? { background: service } : {}
   };
 }
+var dialogTags = new Set("blockquote br code div em h2 h3 li ol p pre span strong ul".split(" "));
 
 // electron/appPackage.ts
 import {
@@ -196,7 +228,7 @@ function catalogVersionAfter(version, previous) {
   const difference = parts.findIndex((part, i) => part !== old[i]);
   return difference !== -1 && parts[difference] > old[difference];
 }
-function parseCatalogEntry(value, allowDetails = true) {
+function parseCatalogEntry(value, schema = 4) {
   const row = object(value, [
     "id",
     "name",
@@ -211,7 +243,7 @@ function parseCatalogEntry(value, allowDetails = true) {
     "digest",
     "bytes",
     "source"
-  ], allowDetails ? [
+  ], schema >= 2 ? [
     "image",
     "details"
   ] : ["image"]);
@@ -219,15 +251,14 @@ function parseCatalogEntry(value, allowDetails = true) {
     id,
     name,
     version,
-    coreApi,
-    capabilities
+    coreApi
   } = parseManifest({
     schemaVersion: 1,
     id: row.id,
     name: row.name,
     version: row.version,
     coreApi: row.coreApi,
-    capabilities: row.capabilities,
+    capabilities: [],
     entry: "index.html"
   });
   if (row.runtime !== "sandbox" || typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes <= 0 || row.bytes > MAX_APP_PACKAGE_BYTES || !Array.isArray(row.tags) || row.tags.length > 12) {
@@ -235,6 +266,9 @@ function parseCatalogEntry(value, allowDetails = true) {
   }
   const tags = row.tags.map((tag) => text(tag, 32));
   if (new Set(tags).size !== tags.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0442\u0435\u0433.");
+  const capabilities = parseAppCapabilities(row.capabilities);
+  if (schema < 3 && capabilities.includes("internet")) throw new Error("\u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u043D\u0430 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 3.");
+  if (schema < 4 && capabilities.includes("background")) throw new Error("\u0424\u043E\u043D\u043E\u0432\u044B\u0435 \u0441\u043B\u0443\u0436\u0431\u044B \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 4.");
   return {
     id,
     name,
@@ -254,7 +288,7 @@ function parseCatalogEntry(value, allowDetails = true) {
   };
 }
 function parseCatalog(value) {
-  if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > 2) {
+  if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > 4) {
     throw new CatalogVersionError();
   }
   const {
@@ -266,8 +300,8 @@ function parseCatalog(value) {
     "sequence",
     "entries"
   ]);
-  if (schema !== 1 && schema !== 2 || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("\u041D\u0435\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043C\u044B\u0439 \u043A\u0430\u0442\u0430\u043B\u043E\u0433.");
-  const parsed = entries.map((entry) => parseCatalogEntry(entry, schema === 2));
+  if (schema !== 1 && schema !== 2 && schema !== 3 && schema !== 4 || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("\u041D\u0435\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043C\u044B\u0439 \u043A\u0430\u0442\u0430\u043B\u043E\u0433.");
+  const parsed = entries.map((entry) => parseCatalogEntry(entry, schema));
   if (new Set(parsed.map((item) => item.id)).size !== parsed.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F.");
   return {
     schema,
@@ -343,7 +377,10 @@ function readRecord(commit, file) {
     contents
   };
 }
-function validate(base, head, author) {
+function legacyEntry(entry) {
+  return entry.capabilities.every((capability) => capability === "notifications" || capability === "alerts");
+}
+function validate(base, head, author, legacyOnly) {
   if (!revision.test(base) || !revision.test(head) || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(author)) throw new Error("Invalid GitHub PR metadata.");
   git("merge-base", "--is-ancestor", base, head);
   const change = git("diff", "--name-status", "--no-renames", base, head, "--").trim().split("	");
@@ -359,6 +396,7 @@ function validate(base, head, author) {
     contents
   } = readRecord(head, file);
   if (entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
+  if (legacyOnly && !legacyEntry(entry)) throw new Error("Extended catalog submissions are not enabled.");
   if (git("ls-tree", base, "--", revocationPath(file)).trim()) throw new Error("This app ID has been delisted.");
   if (kind === "M") {
     const { entry: previous } = readRecord(base, file);
@@ -371,14 +409,17 @@ function validate(base, head, author) {
     contents: contents.toString("base64")
   };
 }
-function snapshot(commit, sequence, output, privateKey) {
+function snapshotEntries(commit) {
   if (!revision.test(commit)) throw new Error("Invalid catalog revision.");
   const files = catalogFiles(commit, "entries");
   if (files.length > catalogLimit) throw new Error("Catalog has too many entries.");
   const blocked = new Set(catalogFiles(commit, "revocations"));
-  const entries = files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
+  return files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
+}
+function signedSnapshot(entries, sequence, privateKey) {
+  const schema = entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
   const index = {
-    schema: entries.some((entry) => entry.details) ? 2 : 1,
+    schema,
     sequence,
     entries
   };
@@ -396,16 +437,19 @@ function snapshot(commit, sequence, output, privateKey) {
     payload
   ]);
   if (envelope.length > 5 * 1024 * 1024) throw new Error("Signed index exceeds 5 MiB.");
-  writeFileSync(output, envelope, { flag: "wx" });
+  return envelope;
 }
 var [
   command,
   first,
   second,
-  third
+  third,
+  fourth,
+  ...extra
 ] = process.argv.slice(2);
 try {
-  if (command === "attest" && first && second) {
+  if (extra.length) throw new Error("Unexpected catalog arguments.");
+  if (command === "attest" && first && second && !third && !fourth) {
     const input = readFileSync(first);
     if (input.length > recordLimit) throw new Error("Entry exceeds 8192 bytes.");
     const entry = normalize(JSON.parse(input.toString("utf8")));
@@ -422,11 +466,20 @@ try {
       key: publicKey.toString("base64"),
       signature: sign(null, serialized(entry), key).toString("base64")
     }, null, 2));
-  } else if (command === "validate" && first && second && third) {
-    console.log(JSON.stringify(validate(first, second, third)));
+  } else if ((command === "validate" || command === "validate-legacy") && first && second && third && !fourth) {
+    console.log(JSON.stringify(validate(first, second, third, command === "validate-legacy")));
   } else if (command === "snapshot" && first && second && third) {
-    snapshot(git("rev-parse", "--verify", first + "^{commit}").trim(), Number(second), third, readFileSync(0));
-  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
+    const entries = snapshotEntries(git("rev-parse", "--verify", first + "^{commit}").trim());
+    const privateKey = readFileSync(0);
+    const sequence = Number(second);
+    const complete = signedSnapshot(entries, sequence, privateKey);
+    if (fourth) {
+      const legacyEntries = entries.filter(legacyEntry);
+      const legacy = legacyEntries.length === entries.length ? complete : signedSnapshot(legacyEntries, sequence, privateKey);
+      writeFileSync(third, legacy, { flag: "wx" });
+      writeFileSync(fourth, complete, { flag: "wx" });
+    } else writeFileSync(third, complete, { flag: "wx" });
+  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | validate[-legacy] <base> <head> <author> | snapshot <ref> <sequence> <output> [full-output] (catalog key on stdin)");
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Catalog command failed.");
   process.exitCode = 1;
