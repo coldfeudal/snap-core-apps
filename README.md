@@ -6,6 +6,7 @@ downloads a [signed catalog index](https://github.com/coldfeudal/snap-core-apps/
 to discover apps.
 
 - [Build an app](docs/publish.md)
+- [Run the example app locally](docs/publish.md#run-the-example-app-locally)
 - [Submit or update a listing](docs/publish.md#publish-a-listing)
 - [Run a workspace and test signed updates](docs/publish.md#run-a-development-workspace)
 - [Install and run the author CLI](docs/publish.md#author-cli)

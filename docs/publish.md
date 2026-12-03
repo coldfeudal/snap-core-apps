@@ -24,27 +24,42 @@ Run the standalone `node scripts/*.mjs` commands from a catalog checkout.
 They run without installing JavaScript dependencies. Release uploads require
 GitHub CLI.
 
-## Run the timer locally
+## Run the example app locally
 
-Use an installed or development build of Snap Core with App API 1, plus
-Node.js 22.12 or later. Run these commands from the catalog checkout.
+Use a recent Snap Core build that includes the SDK services used by the
+[example app](../examples/sdk-example/) and Node.js 22.12 or later.
+Run these commands from the catalog checkout.
 Generate the key once and keep it outside the catalog and app directories.
 
 ```sh
 node scripts/pack-app.mjs keygen ../publisher.pem
-node scripts/pack-app.mjs build examples/timer ../publisher.pem ../timer.snapp
-node scripts/pack-app.mjs inspect ../timer.snapp
+node scripts/pack-app.mjs build examples/sdk-example ../publisher.pem ../sdk-example.snapp
+node scripts/pack-app.mjs inspect ../sdk-example.snapp
 ```
 
-In Snap Core, open **Установить из файла**, choose `timer.snapp`, review the
-publisher and permissions, then open the installed timer. Press **Start five-second timer**.
-With the notification grant, a card appears when the timer ends. Repeat with
-the grant disabled from the app's settings to test its fallback message.
+In Snap Core, open **Установить из файла**, choose `sdk-example.snapp`,
+review the requested permissions, then open the installed app. Start with
+**Примеры использования** to request a grant, send one notification, show a
+dialog, or open a dropdown. Try the notification with its grant enabled and
+revoked to see how the app handles both results.
+
+The same app includes opt-in load scenarios for limits, including 120
+notification requests and ten concurrent dropdown requests. Some scenarios
+require an installed app, separate approval in Core, a configured PostgreSQL
+profile, or a test network endpoint. Start the optional background service
+from the installed app's settings. It sends one notification per wake by
+default. Enable **Включить фоновую нагрузку** in the app to test a burst on
+the next wake, then disable it after testing.
+
+Production apps should request access when needed, cap concurrent operations,
+and handle denial and throttling. Check the deadlines, timeouts and retry delays
+that Core returns. If the result has only a denial or quota code, yield and let
+the user retry later instead of immediately resubmitting the request.
 
 ## Develop an app
 
-Copy [the runnable timer](../examples/timer/) to a project of your own. The
-app root contains `snapp.json`, the entry HTML file and bundled assets.
+Use [the runnable example](../examples/sdk-example/) to see how to call the SDK.
+The app root contains `snapp.json`, the entry HTML file and bundled assets.
 Use separate files for scripts and styles and bundle dependencies to local
 assets. API 1 runs the app in a sandboxed web window with its own origin.
 Scripts can call the [App API 1 reference](sdk/v1.md) through
@@ -93,7 +108,7 @@ the packages directly to compatible Core builds.
 In Core, open **Настройки → Разработка приложения** and enable developer
 mode. Choose one of these setups:
 
-- **Local HTML.** Select the entry file, such as `examples/timer/index.html`.
+- **Local HTML.** Select the entry file, such as `examples/sdk-example/index.html`.
   Core serves relative assets from the containing directory and uses the
   app identity and capabilities from a sibling `snapp.json` when present.
   An empty watch list watches the selected entry and JS, MJS and CSS files.

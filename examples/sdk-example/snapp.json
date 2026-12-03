@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "snap-sdk-stress",
+  "name": "Snap SDK example app",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "coreApi": { "min": 1, "max": 1 },
+  "capabilities": ["notifications", "alerts", "background", "internet"],
+  "background": { "entry": "service.mjs", "intervalMinutes": 5 }
+}

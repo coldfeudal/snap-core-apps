@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Приложение-пример Snap SDK</title>
+<h1>Приложение-пример Snap SDK</h1>
+<h2>Примеры использования</h2>
+<label>Разрешение
+    <select id="capability">
+        <option value="notifications">Уведомления</option>
+        <option value="alerts">Диалоги</option>
+        <option value="internet">Интернет</option>
+        <option value="background">Фоновая работа</option>
+    </select>
+</label>
+<button id="requestPermission">Запросить разрешение</button>
+<button id="notification">Отправить уведомление</button>
+<button id="dialog">Открыть диалог</button>
+<button id="dropdown">Открыть список</button>
+<p>Фоновая служба запускается из настроек установленного приложения.</p>
+<h2>Нагрузочные сценарии</h2>
+<p>Запускайте проверки по одной. Они намеренно отправляют много запросов, чтобы показать лимиты ядра.</p>
+<button id="notifications">120 уведомлений</button>
+<button id="dropdowns">10 одновременных списков</button>
+<button id="closeDropdown" disabled>Закрыть список</button>
+<button id="alerts">10 одновременных диалогов</button>
+<button id="dialogs">10 одновременных HTML-диалогов</button>
+<button id="permission">10 запросов разрешения</button>
+<button id="children">10 запросов дочернего окна</button>
+<button id="data">64 записи данных</button>
+<button id="database">10 запросов SQLite</button>
+<label>Имя профиля PostgreSQL <input id="postgresProfile" maxlength="32" placeholder="Из настроек приложения"></label>
+<button id="postgres">10 одновременных запросов PostgreSQL</button>
+<button id="holdPostgres">Длинный запрос PostgreSQL для проверки отмены</button>
+<button id="binaryData">64 записи двоичных данных</button>
+<button id="files">10 запросов выбора файла и 32 чтения</button>
+<button id="exports">10 запросов на экспорт файла</button>
+<button id="replacements">10 запросов на перезапись существующего файла</button>
+<button id="folders">10 запросов выбора папки и 32 запроса списка</button>
+<button id="folderWrites">10 запросов доступа и 32 записи в выбранную папку</button>
+<label>Абсолютный путь к папке <input id="requestedPath"></label>
+<label>Доступ <select id="requestedAccess"><option value="read">Чтение</option><option value="write">Запись</option></select></label>
+<button id="requestedFolder">10 запросов доступа к указанной папке</button>
+<button id="filesystemRead">10 запросов доступа на чтение и 32 запроса списка указанной папки</button>
+<label>Публичный URL <input id="downloadUrl" type="url" placeholder="https://example.com/"></label>
+<label>Имя профиля прокси <input id="proxyProfile" maxlength="32" placeholder="Необязательно"></label>
+<button id="proxyProposals">10 запросов профиля прокси</button>
+<button id="internetPermission">10 запросов разрешения на интернет</button>
+<button id="downloads">10 одновременных HTTP(S)-загрузок</button>
+<button id="uploads">10 одновременных HTTP(S)-отправок по 160 КиБ</button>
+<label>URL WebSocket с эхо-ответом <input id="socketUrl" type="url" placeholder="wss://example.com/echo"></label>
+<button id="sockets">10 одновременных WebSocket-соединений</button>
+<label>Привязка сервера
+    <select id="serverBinding">
+        <option value="loopback:4">IPv4 loopback</option>
+        <option value="loopback:6">IPv6 loopback</option>
+        <option value="interface">Конкретный IP-адрес</option>
+        <option value="all:4">Все интерфейсы IPv4</option>
+        <option value="all:6">Все интерфейсы IPv6</option>
+    </select>
+</label>
+<label id="serverAddressLabel" hidden>IP-адрес интерфейса
+    <input id="serverAddress" type="text" maxlength="45" placeholder="Например, 192.168.1.10" disabled>
+</label>
+<button id="localServers">10 запросов запуска локального сервера</button>
+<button id="closeLocalServer" disabled>Остановить локальный сервер</button>
+<label><input id="holdLocalServerReplies" type="checkbox"> Оставлять запросы без ответа для проверки таймаута и отзыва</label>
+<output id="localServerRequest" aria-live="polite"></output>
+<label>Схема ссылок <input id="protocolScheme" maxlength="40" value="snap-stress-demo"></label>
+<button id="protocols">10 запросов регистрации схемы</button>
+<output id="receivedProtocol" aria-live="polite"></output>
+<label>Расширение файла <input id="fileExtension" maxlength="41" value=".snap-stress-doc"></label>
+<button id="fileAssociations">10 запросов ассоциации файлов</button>
+<button id="associatedFile">Получить открытый в Windows файл</button>
+<button id="clipboardReads">10 запросов чтения буфера</button>
+<button id="clipboardWrites">10 запросов записи в буфер</button>
+<label>Ссылка для браузера <input id="desktopUrl" type="url" placeholder="https://example.com/"></label>
+<button id="desktopLinks">10 запросов открытия ссылки</button>
+<button id="desktopDocuments">10 запросов открытия документа</button>
+<button id="powerReads">10 запросов источника питания</button>
+<button id="keepAwake">10 запросов отсрочки сна</button>
+<button id="releaseAwake">Разрешить переход в сон</button>
+<button id="trayIcons">10 запросов значка в трее</button>
+<button id="closeTray">Убрать значок в трее</button>
+<output id="trayAction"></output>
+<button id="enableBackgroundStress">Включить фоновую нагрузку</button>
+<button id="disableBackgroundStress">Выключить фоновую нагрузку</button>
+<button id="backgroundResult">Результат фоновой проверки</button>
+<pre id="result" role="status"></pre>
+<script src="main.js" defer></script>
+</html>

@@ -29,22 +29,24 @@ test("build, inspect and prepare a signed background package listing", async () 
     const packageFile = join(root, "service.snapp");
     const manifestFile = join(app, "snapp.json");
     const output = join(root, "submission");
-    await cp(fileURLToPath(new URL("../examples/timer/", import.meta.url)), app, { recursive: true });
+    await cp(fileURLToPath(new URL("../examples/sdk-example/", import.meta.url)), app, {
+      recursive: true,
+      filter: (source) => !source.endsWith("service.mjs"),
+    });
     command("pack-app.mjs", ["keygen", key]);
-    const timer = JSON.parse(await readFile(manifestFile, "utf8"));
-    const background = { entry: "service.mjs", intervalMinutes: 5 };
-    const manifest = { ...timer, capabilities: [...timer.capabilities, "background"], background };
+    const example = JSON.parse(await readFile(manifestFile, "utf8"));
+    const manifest = { ...example, id: "example-sdk", capabilities: ["notifications", "background"] };
     const build = ["build", app, key, packageFile];
 
-    await writeFile(manifestFile, JSON.stringify({ ...manifest, capabilities: timer.capabilities }));
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, capabilities: ["notifications"] }));
     command("pack-app.mjs", build, /must be declared together/);
-    await writeFile(manifestFile, JSON.stringify({ ...manifest, background: { ...background, intervalMinutes: 4 } }));
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, background: { ...manifest.background, intervalMinutes: 4 } }));
     command("pack-app.mjs", build, /Invalid background service/);
     await writeFile(manifestFile, JSON.stringify(manifest));
     command("pack-app.mjs", build, /нет модуля фоновой службы/);
     assert.ok(!(await readdir(root)).includes("service.snapp"));
 
-    await writeFile(join(app, background.entry), "window.snapBackground.finish();");
+    await cp(fileURLToPath(new URL("../examples/sdk-example/service.mjs", import.meta.url)), join(app, manifest.background.entry));
     command("snapp.mjs", ["app", ...build]);
     const inspected = JSON.parse(command("snapp.mjs", ["app", "inspect", packageFile]));
     assert.deepEqual(inspected.manifest, manifest);
@@ -70,12 +72,14 @@ test("prepare two signed releases and revoke one invitation for future builds", 
     const key = join(root, "publisher.pem");
     const package1 = join(root, "timer-1.0.0.snapp");
     const package2 = join(root, "timer-1.1.0.snapp");
-    await cp(fileURLToPath(new URL("../examples/timer/", import.meta.url)), app, { recursive: true });
+    await cp(fileURLToPath(new URL("../examples/sdk-example/", import.meta.url)), app, { recursive: true });
     command("pack-app.mjs", ["keygen", key]);
-    command("pack-app.mjs", ["build", app, key, package1]);
     const manifestFile = join(app, "snapp.json");
     const manifest = JSON.parse(await readFile(manifestFile, "utf8"));
-    await writeFile(manifestFile, JSON.stringify({ ...manifest, version: "1.1.0" }));
+    const fixture = { ...manifest, id: "example-sdk" };
+    await writeFile(manifestFile, JSON.stringify(fixture));
+    command("pack-app.mjs", ["build", app, key, package1]);
+    await writeFile(manifestFile, JSON.stringify({ ...fixture, version: "1.1.0" }));
     command("snapp.mjs", ["app", "build", app, key, package2]);
     assert.equal(command("snapp.mjs", ["app", "inspect", package2]), command("pack-app.mjs", ["inspect", package2]));
     assert.match(command("snapp.mjs", ["invite", "--help"]), /revoke <state\.snapp-invites\.json> <label>/);
@@ -129,7 +133,7 @@ test("prepare two signed releases and revoke one invitation for future builds", 
 
     const payload = JSON.parse(await readFile(access2, "utf8"));
     assert.equal(payload.wraps.length, 1);
-    assert.doesNotMatch(JSON.stringify(payload), /example-timer|1\.1\.0/);
+    assert.doesNotMatch(JSON.stringify(payload), /example-sdk|1\.1\.0/);
     const tampered = join(root, "tampered.access.json");
     await writeFile(tampered, JSON.stringify({ ...payload, metadata: payload.metadata + "A" }));
     command("invite-app.mjs", ["decrypt", retained, tampered, opened2], /Invalid publisher signature/);

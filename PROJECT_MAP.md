@@ -14,10 +14,12 @@
     - `v1.md`
 - `entries/<prefix>/<sha256>.json` — Signed records grouped by the first byte of the app ID hash.
 - `revocations/<sha256>.json` — Maintainer-controlled delisting markers.
-- `examples/timer/` — Minimal notification-capable sandboxed app with an HTML view, script and manifest.
-  - `index.html`
-  - `main.js`
-  - `snapp.json` — App manifest
+- `examples/sdk-example/` — Installable SDK example with regular usage and load scenarios.
+  - `index.html` — Interactive SDK controls and results.
+  - `main.js` — SDK calls, result handling and concurrent request scenarios.
+  - `child.html` — Example app child window.
+  - `service.mjs` — Scheduled background notification and opt-in load scenario.
+  - `snapp.json` — Manifest and optional capabilities.
 - `scripts/catalog.mjs` — Standalone schema, publisher proof and index tool built from the Snap Core contract.
 - `scripts/pack-app.mjs` — Standalone publisher key generator and signed package builder.
 - `scripts/publish-app.mjs` — Prepares signed catalog records from verified packages and uploads public release assets.
