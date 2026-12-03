@@ -192,11 +192,16 @@ secrets, private URLs and personal information from logs and repro code.
 2. Create an entry such as the one below. Get the publisher fingerprint,
    hash and byte count with `node scripts/pack-app.mjs inspect timer.snapp`. Run
    `node scripts/catalog.mjs attest entry.json publisher.pem`. Save stdout as
-   UTF-8 at the path printed on stderr, then submit that one file through a PR.
-   If `main` advances while the request is being checked, update your branch
-   from `main` and push to retry. An accepted PR closes and its workflow links
-   the commit containing the record.
-3. To publish an update, repeat with the same app ID, GitHub account and
+   UTF-8 at the path printed on stderr.
+3. Fork [coldfeudal/snap-core-apps](https://github.com/coldfeudal/snap-core-apps).
+   Create a branch in your fork from the catalog's current `main`, commit only
+   that JSON file, and open a PR from your branch to
+   `coldfeudal/snap-core-apps:main`. Choose any branch name in your fork.
+   If the catalog's `main` advances while the request is being checked, update
+   your branch from it and push to retry. The workflow logs the commit that
+   accepted the record and closes the PR. You can then delete the branch in
+   your fork and keep the fork for later submissions.
+4. To publish an update, repeat with the same app ID, GitHub account and
    publisher key. Increment the version and replace that same record.
 
 ```json

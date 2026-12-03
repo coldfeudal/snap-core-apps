@@ -25,10 +25,6 @@ publisher updates the PR branch and the next validation uses the new base.
 On success the workflow logs the catalog commit SHA and closes the matching
 PR. GitHub displays it as closed because the workflow creates a catalog
 commit instead of importing the contributor branch's history.
-Use `codex/catalog-*` for disposable in-repository submission branches. After
-acceptance, the workflow deletes such a branch if it still points at the
-accepted head and no open PR uses it. Fork branches, other branch names and
-branches with newer commits stay in place.
 `CATALOG_AUTO_MERGE=true` enables writes by the workflow. The
 [main ruleset](https://github.com/coldfeudal/snap-core-apps/rules/28513250)
 protects the branch from deletion and force pushes and allows the workflow's
@@ -67,6 +63,21 @@ The JSON contains `schema`, monotonic `sequence` and `entries`. Future
 incompatible formats keep the signature framing and advance the format
 number, so an older client can authenticate the update notice. Publication
 checks GitHub's latest stable release independently of app prereleases.
+
+## Submission branches
+
+[Publishers submit from their own forks](publish.md#publish-a-listing).
+Push access to the catalog is reserved for its maintainers and authorized
+automation. A fork PR gives its author a place to update the proposed JSON
+until the submission is accepted. The author manages their fork and its
+branches. The workflow leaves them alone.
+
+Maintainers can use a temporary branch in the catalog repository for an
+internal test. The `codex/catalog-*` prefix came from the timer test branches.
+The cleanup rule applies only to branches with that prefix in this repository.
+After acceptance, the workflow deletes one if its tip still matches the
+accepted head and no open PR uses it. Closed submissions without an acceptance
+commit are reviewed individually before their temporary branches are deleted.
 
 ## Reports, delisting and recovery
 
