@@ -86,14 +86,14 @@ jobs:
           commit="$(
             node <<'JS' | gh api graphql --method POST --input - --jq '.data.createCommitOnBranch.commit.oid'
           const { GITHUB_REPOSITORY, BASE_SHA, PR_NUMBER, RECORD } = process.env
-          const { path, contents } = JSON.parse(RECORD)
+          const { path, contents, remove } = JSON.parse(RECORD)
           process.stdout.write(JSON.stringify({
             query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
             variables: { input: {
               branch: { repositoryNameWithOwner: GITHUB_REPOSITORY, branchName: "main" },
               expectedHeadOid: BASE_SHA,
               message: { headline: "Accept catalog submission #" + PR_NUMBER },
-              fileChanges: { additions: [{ path, contents }] }
+              fileChanges: remove ? { deletions: [{ path }] } : { additions: [{ path, contents }] }
             } }
           }))
           JS

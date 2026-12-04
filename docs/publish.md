@@ -91,6 +91,14 @@ Keys contain lowercase letters, digits, underscores or hyphens, start with
 a letter or digit, and contain at most 63 characters. The user can keep or
 delete app data when uninstalling.
 
+### Request a local HTTP server address
+
+Use the optional `httpServerAddresses` array in `snapp.json` to show requested
+IP addresses in the installation review. Each address is a separate choice.
+For example, `["127.0.0.1", "::1"]` requests IPv4 and IPv6 loopback. Use
+canonical IP literals and at most 16 distinct addresses. Unchecked declared
+addresses are denied. Addresses outside the list still require runtime consent.
+
 ### Package a background service
 
 For direct distribution to a Core build with background support, add
@@ -280,6 +288,26 @@ Run your local package in Snap Core before submitting it. Catalog validation
 checks the listing and publisher signature. Snap Core verifies the signed
 package on download. If you host it externally, your host can see the
 connecting IP when a user agrees to download it.
+
+## Withdraw a listing
+
+Start a branch in your fork based on the latest catalog main branch. From
+your catalog checkout, use your original publisher key to sign the withdrawal
+for the current record. Replace the contents of that record with the JSON
+printed by this command.
+
+```sh
+npm run snapp -- catalog remove HEAD "$entry_path" "$publisher_key"
+```
+
+Set `entry_path` to the catalog-relative path under `entries/` and
+`publisher_key` to the path of your publisher PEM.
+
+Commit that one changed file and open a PR from your publisher account.
+The workflow checks your account, signature and the exact published record,
+then deletes the entry from main. If the record changed while the PR was
+open, sign again against the current main. Discovery changes when the next
+signed catalog is published. Installed copies remain available.
 
 ## Publisher recovery and ownership
 

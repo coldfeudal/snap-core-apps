@@ -21,6 +21,16 @@ var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
 var MAX_HTTP_CHUNK_BYTES = 64 * 1024;
 var MAX_HTTP_BATCH_BYTES = 512 * 1024;
 var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
+function canonicalHttpAddress(address) {
+  if (typeof address !== "string" || !/^[a-fA-F0-9:.]{1,45}$/.test(address)) return false;
+  try {
+    const ipv6 = address.includes(":");
+    const host = new URL(ipv6 ? `http://[${address}]/` : `http://${address}/`).hostname;
+    return ipv6 ? host.slice(1, -1) === address : /^\d+\.\d+\.\d+\.\d+$/.test(address) && host === address;
+  } catch {
+    return false;
+  }
+}
 var appCapabilities = [
   "notifications",
   "alerts",
@@ -64,6 +74,7 @@ function parseManifest(value) {
     "coreApi",
     "capabilities",
     "requiredCapabilities",
+    "httpServerAddresses",
     "background"
   ]) || value.schemaVersion !== 1) throw new UnsupportedAppManifestError();
   const {
@@ -83,6 +94,10 @@ function parseManifest(value) {
     "max"
   ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
   const capabilities = parseAppCapabilities(value.capabilities);
+  const addresses = value.httpServerAddresses;
+  if (addresses !== void 0 && (!Array.isArray(addresses) || addresses.length < 1 || addresses.length > 16 || new Set(addresses).size !== addresses.length || addresses.some((address) => !canonicalHttpAddress(address)))) {
+    throw new Error("Invalid HTTP server addresses");
+  }
   let service;
   if (background !== void 0) {
     if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440) throw new Error("Invalid background service");
@@ -103,6 +118,7 @@ function parseManifest(value) {
       max: coreApi.max
     },
     capabilities,
+    ...addresses ? { httpServerAddresses: addresses } : {},
     ...service ? { background: service } : {}
   };
 }
@@ -316,6 +332,7 @@ function parseCatalog(value) {
 var recordLimit = 8192;
 var catalogLimit = 1e4;
 var domain = "SNAP-CATALOG-PUBLISHER-1\0";
+var removalDomain = "SNAP-CATALOG-REMOVE-1\0";
 var recordPath = /^entries\/[a-f0-9]{2}\/[a-f0-9]{64}\.json$/;
 var revision = /^[a-f0-9]{40}$/;
 var git = (...args) => execFileSync("git", args, {
@@ -347,8 +364,7 @@ function normalize(value) {
   }
   return entry;
 }
-function record2(contents) {
-  const decoded = JSON.parse(contents);
+function record2(decoded) {
   if (!decoded || typeof decoded !== "object" || Object.keys(decoded).length !== 3 || !("entry" in decoded) || !("key" in decoded) || !("signature" in decoded) || typeof decoded.key !== "string" || typeof decoded.signature !== "string") {
     throw new Error("Expected an entry, publisher key and signature.");
   }
@@ -364,26 +380,46 @@ function record2(contents) {
   if (key.asymmetricKeyType !== "ed25519" || !verify(null, serialized(entry), key, signature)) throw new Error("Invalid publisher signature.");
   return entry;
 }
-function readRecord(commit, file) {
+function readBlob(commit, file) {
   if (!revision.test(commit) || !recordPath.test(file)) throw new Error("Invalid revision or record path.");
   const meta = git("ls-tree", commit, "--", file);
   if (!/^100644 blob [a-f0-9]{40}\t/.test(meta)) throw new Error("Catalog record must be an ordinary file.");
   const ref = `${commit}:${file}`;
   if (Number(git("cat-file", "-s", ref).trim()) > recordLimit) throw new Error("Catalog record exceeds 8192 bytes.");
-  const contents = execFileSync("git", [
+  return execFileSync("git", [
     "cat-file",
     "blob",
     ref
   ], { maxBuffer: recordLimit });
-  const entry = record2(new TextDecoder("utf-8", {
+}
+function decode(contents) {
+  return JSON.parse(new TextDecoder("utf-8", {
     fatal: true,
     ignoreBOM: true
   }).decode(contents));
+}
+function readRecord(commit, file) {
+  const contents = readBlob(commit, file);
+  const entry = record2(decode(contents));
   if (expectedPath(entry) !== file) throw new Error("Catalog record path does not match its app ID.");
   return {
     entry,
     contents
   };
+}
+function removalPayload(file, contents) {
+  return Buffer.from(removalDomain + file + "\0" + digest(contents));
+}
+function validateRemoval(file, contents, proof) {
+  if (!proof || typeof proof !== "object" || Object.keys(proof).length !== 2 || !("remove" in proof) || proof.remove !== digest(contents) || !("signature" in proof) || typeof proof.signature !== "string") {
+    throw new Error("Removal must identify the current catalog record.");
+  }
+  const { key } = decode(contents);
+  const publicKey = createPublicKey({ format: "der", type: "spki", key: Buffer.from(key, "base64") });
+  const signature = Buffer.from(proof.signature, "base64");
+  if (signature.length !== 64 || signature.toString("base64") !== proof.signature || !verify(null, removalPayload(file, contents), publicKey, signature)) {
+    throw new Error("Removal must be signed by the registered publisher.");
+  }
 }
 function validate(base, head, author) {
   if (!revision.test(base) || !revision.test(head) || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(author)) throw new Error("Invalid GitHub PR metadata.");
@@ -396,10 +432,16 @@ function validate(base, head, author) {
   if (change.length !== 2 || kind !== "A" && kind !== "M" || !recordPath.test(file ?? "")) {
     throw new Error("A submission must add or update exactly one catalog JSON file.");
   }
-  const {
-    entry,
-    contents
-  } = readRecord(head, file);
+  const contents = readBlob(head, file);
+  const next = decode(contents);
+  if (kind === "M" && next && typeof next === "object" && "remove" in next) {
+    const previous = readRecord(base, file);
+    if (previous.entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
+    validateRemoval(file, previous.contents, next);
+    return { path: file, remove: true };
+  }
+  const entry = record2(next);
+  if (expectedPath(entry) !== file) throw new Error("Catalog record path does not match its app ID.");
   if (entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
   if (git("ls-tree", base, "--", revocationPath(file)).trim()) throw new Error("This app ID has been delisted.");
   if (kind === "M") {
@@ -469,6 +511,13 @@ try {
       key: publicKey.toString("base64"),
       signature: sign(null, serialized(entry), key).toString("base64")
     }, null, 2));
+  } else if (command === "remove" && first && second && third) {
+    const { entry, contents } = readRecord(git("rev-parse", "--verify", first + "^{commit}").trim(), second);
+    const key = createPrivateKey(readFileSync(third));
+    if (key.asymmetricKeyType !== "ed25519" || digest(createPublicKey(key).export({ format: "der", type: "spki" })) !== entry.publisher) {
+      throw new Error("Removal must be signed by the registered publisher.");
+    }
+    console.log(JSON.stringify({ remove: digest(contents), signature: sign(null, removalPayload(second, contents), key).toString("base64") }, null, 2));
   } else if (command === "validate" && first && second && third) {
     console.log(JSON.stringify(validate(first, second, third)));
   } else if (command === "snapshot" && first && second && third) {
@@ -476,7 +525,7 @@ try {
     const privateKey = readFileSync(0);
     const sequence = Number(second);
     writeFileSync(third, signedSnapshot(entries, sequence, privateKey), { flag: "wx" });
-  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
+  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | remove <ref> <entry-path> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Catalog command failed.");
   process.exitCode = 1;

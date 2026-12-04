@@ -12,7 +12,19 @@ var MAX_FILE_EXPORT_BYTES = 64 * 1024;
 var MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
 var MAX_APP_DATA_BYTES = 1024 * 1024;
 var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
+var MAX_HTTP_CHUNK_BYTES = 64 * 1024;
+var MAX_HTTP_BATCH_BYTES = 512 * 1024;
 var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
+function canonicalHttpAddress(address) {
+  if (typeof address !== "string" || !/^[a-fA-F0-9:.]{1,45}$/.test(address)) return false;
+  try {
+    const ipv6 = address.includes(":");
+    const host = new URL(ipv6 ? `http://[${address}]/` : `http://${address}/`).hostname;
+    return ipv6 ? host.slice(1, -1) === address : /^\d+\.\d+\.\d+\.\d+$/.test(address) && host === address;
+  } catch {
+    return false;
+  }
+}
 var appCapabilities = [
   "notifications",
   "alerts",
@@ -56,6 +68,7 @@ function parseManifest(value) {
     "coreApi",
     "capabilities",
     "requiredCapabilities",
+    "httpServerAddresses",
     "background"
   ]) || value.schemaVersion !== 1) throw new UnsupportedAppManifestError();
   const {
@@ -75,6 +88,10 @@ function parseManifest(value) {
     "max"
   ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
   const capabilities = parseAppCapabilities(value.capabilities);
+  const addresses = value.httpServerAddresses;
+  if (addresses !== void 0 && (!Array.isArray(addresses) || addresses.length < 1 || addresses.length > 16 || new Set(addresses).size !== addresses.length || addresses.some((address) => !canonicalHttpAddress(address)))) {
+    throw new Error("Invalid HTTP server addresses");
+  }
   let service;
   if (background !== void 0) {
     if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440) throw new Error("Invalid background service");
@@ -95,6 +112,7 @@ function parseManifest(value) {
       max: coreApi.max
     },
     capabilities,
+    ...addresses ? { httpServerAddresses: addresses } : {},
     ...service ? { background: service } : {}
   };
 }

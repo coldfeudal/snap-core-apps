@@ -34,8 +34,11 @@ const groups = [
     ],
   },
   {
-    name: "catalog", description: "Sign a manually prepared catalog entry", script: "catalog.mjs",
-    operations: [["attest", "Sign an entry and print its catalog record", ["entry.json", "publisher.pem"]]],
+    name: "catalog", description: "Sign catalog entries and withdrawal requests", script: "catalog.mjs",
+    operations: [
+      ["attest", "Sign an entry and print its catalog record", ["entry.json", "publisher.pem"]],
+      ["remove", "Sign a withdrawal for the currently published record", ["base-ref", "entry-path", "publisher.pem"]],
+    ],
   },
 ];
 

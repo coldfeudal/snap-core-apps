@@ -72,6 +72,11 @@ with its app ID, version and public evidence. Reports are public and
 maintainers review them. Delisting affects discovery after clients fetch the
 new index. Installed packages and offline copies remain on the device.
 
+Publishers can request [withdrawal of their own listing](publish.md#withdraw-a-listing).
+The submission workflow deletes the entry from main after verifying the
+publisher account and signed proof. Publication applies on the next run.
+Use the steps below for maintainer-enforced moderation.
+
 1. Find the record at `entries/<prefix>/<app-hash>.json`. Its filename is the
    SHA-256 of the UTF-8 app ID. Add `revocations/<app-hash>.json` containing
    `{}` in a new maintainer commit on `main`. Keep the original entry.
