@@ -63,8 +63,12 @@ The app root contains `snapp.json`, the entry HTML file and bundled assets.
 Use separate files for scripts and styles and bundle dependencies to local
 assets. API 1 runs the app in a sandboxed web window with its own origin.
 Scripts can call the [App API 1 reference](sdk/v1.md) through
-`window.snapApp`. Copy the [standalone declarations](sdk/v1.d.ts) into a
-TypeScript or checked JavaScript project for editor completion.
+`window.snapApp`. Install the [type-only package](sdk/v1-package/) from a
+local catalog checkout with `npm install -D <catalog-checkout>/docs/sdk/v1-package`.
+Add `import type {} from "@coldfeudal/snap-app-sdk/window"` in a declaration
+file included in the app project to opt in to the window types. You can also
+include the [standalone declarations](sdk/v1.d.ts) in a TypeScript or checked
+JavaScript project. Snap Core supplies the runtime bridge.
 
 Set `schemaVersion` to `1`, `coreApi` to `{"min":1,"max":1}`, and
 `entry` to a relative HTML path like `index.html`. Use a numeric three-part
@@ -99,9 +103,8 @@ schedule in the installed app's settings. The service uses
 `window.snapBackground.finish()` when the work is done.
 
 Use the same build, inspect and listing preparation commands for these
-signed `.snapp` files. Background and internet listings appear in the full
-catalog once maintainers enable extended submissions. Until then, distribute
-the packages directly to compatible Core builds.
+signed `.snapp` files. The catalog accepts listings with background and
+internet capabilities.
 
 ### Run a development workspace
 

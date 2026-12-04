@@ -12,6 +12,10 @@
   - `sdk/` — Versioned references and standalone type declarations generated from the Core app bridge.
     - `v1.d.ts`
     - `v1.md`
+    - `v1-package/` — Installable API 1 types and opt-in window augmentation.
+      - `index.d.ts`
+      - `package.json`
+      - `window.d.ts`
 - `entries/<prefix>/<sha256>.json` — Signed records grouped by the first byte of the app ID hash.
 - `revocations/<sha256>.json` — Maintainer-controlled delisting markers.
 - `examples/sdk-example/` — Installable SDK example with regular usage and load scenarios.

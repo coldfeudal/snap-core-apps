@@ -189,7 +189,7 @@ declare const snapApp: {
      * Temporary grants expire when the main window closes. Core rate-limits repeated prompts.
      */
     requestPermission: (capability: AppCapability) => Promise<boolean>;
-    /** Desktop actions with one-time consent in the installed app's focused main window. */
+    /** Desktop actions with one-time consent in the app's focused main window. */
     desktop: {
         /** Read up to 64 KiB of plain text. Returns null on denial, if throttled, or if the text is too large. */
         readClipboardText: () => Promise<string | null>;
@@ -245,16 +245,16 @@ declare const snapApp: {
     data: AppPrivateData;
     /** Use the installed or development profile's private SQLite database. One operation at a time per profile. */
     database: AppSqlDatabase;
-    /** Query a PostgreSQL connection approved in this installed app's settings. Requires the internet grant. */
+    /** Query a PostgreSQL connection approved in this app's settings. Requires the internet grant. */
     postgres: {
         /**
          * Execute one statement using PostgreSQL parameters ($1, $2, etc.).
-         * Available in the installed app's main window. The profile chooses the credentials and read or write access.
+         * Available in the app's main window. The profile chooses the credentials and read or write access.
          * Results are text or null in column order. Await the result before starting another query.
          */
         query: (profile: string, sql: string, parameters?: AppPostgresValue[]) => Promise<AppPostgresResult>;
     };
-    /** Receive bounded HTTP requests from external clients. Available in an installed app's main window. */
+    /** Receive bounded HTTP requests from external clients. Available in an app's main window. */
     localServer: {
         /**
          * Ask the user to open one short-lived server bound to the requested address scope.
@@ -269,7 +269,7 @@ declare const snapApp: {
         /** Stop the listener, disconnect clients and invalidate the lease. */
         close: (id: string) => Promise<void>;
     };
-    /** Handle custom Windows links in the installed app's main window. */
+    /** Handle custom Windows links in the app's main window. */
     fileAssociations: {
         /** Ask to handle an unused Windows file extension such as .project-doc. */
         request: (extension: string) => Promise<boolean>;
@@ -285,7 +285,7 @@ declare const snapApp: {
         /** Wait for the next URI, including a link that cold-started the app. One pending read per app. Returns null without a grant or on loss of the last grant. Treat the URI as untrusted input. */
         next: () => Promise<string | null>;
     };
-    /** Open HTTP(S) transfers and WebSockets from the installed app's main window with the user's internet grant. Local addresses also need exact origin approval in app settings. */
+    /** Open HTTP(S) transfers and WebSockets from the app's main window with the user's internet grant. Local addresses also need exact origin approval in app settings. */
     internet: {
         /** Propose a named route for one HTTP(S) origin. The user supplies its proxy in app settings. Repeat the same proposal to read its status. */
         proposeProxy: (name: string, origin: string) => Promise<AppProxyProfileStatus>;
@@ -293,12 +293,12 @@ declare const snapApp: {
         open: (url: string, profile?: string) => Promise<AppDownload>;
         /** Start a POST, PUT or PATCH with a known body size of up to 64 MiB and an optional approved proxy profile. Returns a transfer ID. Core does not follow upload redirects. */
         openUpload: (url: string, method: "POST" | "PUT" | "PATCH", size: number, contentType?: string, profile?: string) => Promise<string>;
-        /** Write 1–64 KiB, awaiting each write before the next. False means the server already replied. */
-        write(id: string, chunk: Uint8Array): Promise<boolean>;
+        /** Write 1–64 KiB (up to 512 KiB with bulk = true). Await each write. False means the server already replied. */
+        write(id: string, chunk: Uint8Array, bulk?: boolean): Promise<boolean>;
         /** Finish sending and return response metadata. Call this after all declared bytes or an early response, then read the response using the same ID. */
         finishUpload: (id: string) => Promise<AppDownload>;
-        /** Read up to 64 KiB. Only one read per transfer may be pending. Null marks end of the response. */
-        read: (id: string) => Promise<Uint8Array | null>;
+        /** Read up to 64 KiB, or wait for 512 KiB or end of body with bulk = true. Only one pending read. Null marks end of the response. */
+        read: (id: string, bulk?: boolean) => Promise<Uint8Array | null>;
         /** Open a WebSocket. A public destination can use an approved proxy profile. Shares the four-connection app quota with HTTP. */
         openSocket: (url: string, profile?: string) => Promise<string>;
         /** Receive the next text or binary message. One pending read per socket. Null means the peer closed normally. */
