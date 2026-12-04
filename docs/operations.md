@@ -42,21 +42,15 @@ turn off automatic acceptance with `CATALOG_AUTO_MERGE=false` and use
 GitHub's repository interaction limits during a flood.
 
 The publishing workflow reads the current protected `main`, uses the
-`SNAP_CATALOG_SIGNING_KEY` repository secret, and signs two assets from
-the same commit and sequence for one versioned release.
-`snap-core-apps.catalog` keeps the stable URL and v1/v2 format. It includes
-listings with only `notifications` and `alerts`.
-`snap-core-apps-v4.catalog` includes the full set. Replacing a compatible
-version with a version that declares an extended capability removes that
-listing from the compatibility asset. Existing installations remain.
+`SNAP_CATALOG_SIGNING_KEY` repository secret, and publishes one signed
+`snap-core-apps.catalog` asset containing all active listings.
+It also uploads the same bytes as `snap-core-apps-v4.catalog` for the
+published Core 0.1.0 installer. Both names share one signature and sequence.
 Keep a secure backup of the signing key. Build Snap Core with
 the stable release URL and the base64 DER Ed25519 public key as
 `SNAP_CATALOG_URL` and `SNAP_CATALOG_PUBLIC_KEY` for alternative feeds.
 `CATALOG_PUBLISH=true` enables automatic publication on the schedule.
-Maintainers can run it on demand. Publish both assets and verify the
-live endpoints with both client generations before setting
-`CATALOG_EXTENDED_SUBMISSIONS=true`. That setting allows records with the
-`background` or `internet` capability to pass submission validation.
+Maintainers can run it on demand.
 
 The on-wire format is a 64-byte Ed25519 signature followed by the signed
 payload. The payload is an ASCII format marker followed by gzip-compressed

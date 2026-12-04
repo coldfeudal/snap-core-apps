@@ -18,6 +18,8 @@ var MAX_FILE_EXPORT_BYTES = 64 * 1024;
 var MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
 var MAX_APP_DATA_BYTES = 1024 * 1024;
 var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
+var MAX_HTTP_CHUNK_BYTES = 64 * 1024;
+var MAX_HTTP_BATCH_BYTES = 512 * 1024;
 var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
 var appCapabilities = [
   "notifications",
@@ -377,10 +379,7 @@ function readRecord(commit, file) {
     contents
   };
 }
-function legacyEntry(entry) {
-  return entry.capabilities.every((capability) => capability === "notifications" || capability === "alerts");
-}
-function validate(base, head, author, legacyOnly) {
+function validate(base, head, author) {
   if (!revision.test(base) || !revision.test(head) || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(author)) throw new Error("Invalid GitHub PR metadata.");
   git("merge-base", "--is-ancestor", base, head);
   const change = git("diff", "--name-status", "--no-renames", base, head, "--").trim().split("	");
@@ -396,7 +395,6 @@ function validate(base, head, author, legacyOnly) {
     contents
   } = readRecord(head, file);
   if (entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
-  if (legacyOnly && !legacyEntry(entry)) throw new Error("Extended catalog submissions are not enabled.");
   if (git("ls-tree", base, "--", revocationPath(file)).trim()) throw new Error("This app ID has been delisted.");
   if (kind === "M") {
     const { entry: previous } = readRecord(base, file);
@@ -444,12 +442,11 @@ var [
   first,
   second,
   third,
-  fourth,
   ...extra
 ] = process.argv.slice(2);
 try {
   if (extra.length) throw new Error("Unexpected catalog arguments.");
-  if (command === "attest" && first && second && !third && !fourth) {
+  if (command === "attest" && first && second && !third) {
     const input = readFileSync(first);
     if (input.length > recordLimit) throw new Error("Entry exceeds 8192 bytes.");
     const entry = normalize(JSON.parse(input.toString("utf8")));
@@ -466,20 +463,14 @@ try {
       key: publicKey.toString("base64"),
       signature: sign(null, serialized(entry), key).toString("base64")
     }, null, 2));
-  } else if ((command === "validate" || command === "validate-legacy") && first && second && third && !fourth) {
-    console.log(JSON.stringify(validate(first, second, third, command === "validate-legacy")));
+  } else if (command === "validate" && first && second && third) {
+    console.log(JSON.stringify(validate(first, second, third)));
   } else if (command === "snapshot" && first && second && third) {
     const entries = snapshotEntries(git("rev-parse", "--verify", first + "^{commit}").trim());
     const privateKey = readFileSync(0);
     const sequence = Number(second);
-    const complete = signedSnapshot(entries, sequence, privateKey);
-    if (fourth) {
-      const legacyEntries = entries.filter(legacyEntry);
-      const legacy = legacyEntries.length === entries.length ? complete : signedSnapshot(legacyEntries, sequence, privateKey);
-      writeFileSync(third, legacy, { flag: "wx" });
-      writeFileSync(fourth, complete, { flag: "wx" });
-    } else writeFileSync(third, complete, { flag: "wx" });
-  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | validate[-legacy] <base> <head> <author> | snapshot <ref> <sequence> <output> [full-output] (catalog key on stdin)");
+    writeFileSync(third, signedSnapshot(entries, sequence, privateKey), { flag: "wx" });
+  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Catalog command failed.");
   process.exitCode = 1;
