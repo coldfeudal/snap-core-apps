@@ -31,6 +31,9 @@ publisher updates the PR branch and the next validation uses the new base.
 On success the workflow logs the catalog commit SHA and closes the matching
 PR. GitHub displays it as closed because the workflow creates a catalog
 commit instead of importing the contributor branch's history.
+The repository Actions event policy allows `pull_request_target` only for
+`.github/workflows/submissions.yml`. That workflow runs the base revision's
+validator and reads the submitted Git object as data.
 `CATALOG_AUTO_MERGE=true` enables writes by the workflow. The
 [main ruleset](https://github.com/coldfeudal/snap-core-apps/rules/28513250)
 protects the branch from deletion and force pushes and allows the workflow's
