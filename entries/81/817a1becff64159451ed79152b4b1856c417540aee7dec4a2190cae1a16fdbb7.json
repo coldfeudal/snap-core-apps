@@ -1,0 +1,35 @@
+{
+  "entry": {
+    "id": "snap-sdk-stress",
+    "name": "Приложение-пример Snap SDK",
+    "version": "1.1.0",
+    "coreApi": {
+      "min": 1,
+      "max": 1
+    },
+    "capabilities": [
+      "notifications",
+      "alerts",
+      "background",
+      "internet"
+    ],
+    "namespace": "coldfeudal",
+    "description": "Пример работы со Snap SDK: таймер, уведомления, разрешения, фоновая служба и проверка нагрузки.",
+    "tags": [
+      "sdk",
+      "example"
+    ],
+    "runtime": "sandbox",
+    "publisher": "8e8035362ec7dbe01852dccc6bed7a36d24318338f4362022e601484e21d5f2f",
+    "digest": "098f8bdc9b20f4ecaa47e726b60f2366903d15f50502b14878dda343a7db3397",
+    "bytes": 190243,
+    "source": {
+      "kind": "release",
+      "repository": "coldfeudal/snapp-builds",
+      "tag": "sdk-example-v1.1.0",
+      "asset": "sdk-example.snapp"
+    }
+  },
+  "key": "MCowBQYDK2VwAyEAuIDX26tSWP7VFHuhWMenopnSy9mYg0r8Mv+A2VYD49o=",
+  "signature": "OCs9jZQp0CMJszgKUm2FRO+1sqUtN4vG+anPx+00ZA62vCq/7xTgGcjn1zGUdzLk0+SgL94yTWDNB1tVtC8XAw=="
+}
