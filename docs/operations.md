@@ -44,8 +44,6 @@ GitHub's repository interaction limits during a flood.
 The publishing workflow reads the current protected `main`, uses the
 `SNAP_CATALOG_SIGNING_KEY` repository secret, and publishes one signed
 `snap-core-apps.catalog` asset containing all active listings.
-It also uploads the same bytes as `snap-core-apps-v4.catalog` for the
-published Core 0.1.0 installer. Both names share one signature and sequence.
 Keep a secure backup of the signing key. Build Snap Core with
 the stable release URL and the base64 DER Ed25519 public key as
 `SNAP_CATALOG_URL` and `SNAP_CATALOG_PUBLIC_KEY` for alternative feeds.

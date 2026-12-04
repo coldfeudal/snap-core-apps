@@ -39,8 +39,7 @@ jobs:
             sequence="${BASH_REMATCH[1]}"
             if jq -e --arg note "Catalog snapshot tree $tree" '
               .body == $note and
-              ([.assets[] | select(.state == "uploaded") | .name] | sort)
-                == ["snap-core-apps-v4.catalog", "snap-core-apps.catalog"]
+              ([.assets[] | select(.state == "uploaded") | .name] == ["snap-core-apps.catalog"])
             ' <<<"$release" >/dev/null; then
               echo "The latest catalog already contains this entries tree."
               exit 0
@@ -65,8 +64,6 @@ jobs:
           [[ -n "$CATALOG_KEY" && "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
           printf '%s' "$CATALOG_KEY" | node "$RUNNER_TEMP/catalog.mjs" snapshot "$COMMIT" "$GITHUB_RUN_NUMBER" \
             "$RUNNER_TEMP/snap-core-apps.catalog"
-          # The published Core 0.1.0 installer still requests this filename.
-          cp "$RUNNER_TEMP/snap-core-apps.catalog" "$RUNNER_TEMP/snap-core-apps-v4.catalog"
 
       - name: Release the signed index
         if: steps.source.outputs.commit != ''
@@ -79,5 +76,5 @@ jobs:
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$COMMIT"
           tag="catalog-$GITHUB_RUN_NUMBER"
-          gh release create "$tag" "$RUNNER_TEMP/snap-core-apps.catalog" "$RUNNER_TEMP/snap-core-apps-v4.catalog" --repo "$GITHUB_REPOSITORY" \
+          gh release create "$tag" "$RUNNER_TEMP/snap-core-apps.catalog" --repo "$GITHUB_REPOSITORY" \
             --target "$COMMIT" --title "Catalog $GITHUB_RUN_NUMBER" --notes "Catalog snapshot tree $TREE" --latest
