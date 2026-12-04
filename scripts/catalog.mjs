@@ -21,6 +21,31 @@ var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
 var MAX_HTTP_CHUNK_BYTES = 64 * 1024;
 var MAX_HTTP_BATCH_BYTES = 512 * 1024;
 var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
+function localNetworkAddress(url) {
+  const host = url.hostname;
+  if (host === "localhost") return "127.0.0.1";
+  if (host.startsWith("[")) {
+    return host === "[::1]" || /^\[f[cd][0-9a-f]{2}:/.test(host) ? host.slice(1, -1) : void 0;
+  }
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(host)) return void 0;
+  const [first2, second2] = host.split(".").map(Number);
+  if (first2 === 10 || first2 === 127 || first2 === 172 && second2 >= 16 && second2 <= 31 || first2 === 192 && second2 === 168) {
+    return host;
+  }
+  return void 0;
+}
+function localNetworkOrigin(input) {
+  if (typeof input !== "string" || input.length > 2048) return void 0;
+  try {
+    const url = new URL(input.trim());
+    if ((url.protocol === "http:" || url.protocol === "https:") && localNetworkAddress(url) && !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash && url.port !== "0") {
+      return url.origin;
+    }
+  } catch {
+    return void 0;
+  }
+  return void 0;
+}
 function canonicalHttpAddress(address) {
   if (typeof address !== "string" || !/^[a-fA-F0-9:.]{1,45}$/.test(address)) return false;
   try {
@@ -75,6 +100,7 @@ function parseManifest(value) {
     "capabilities",
     "requiredCapabilities",
     "httpServerAddresses",
+    "localNetworkOrigins",
     "background"
   ]) || value.schemaVersion !== 1) throw new UnsupportedAppManifestError();
   const {
@@ -98,6 +124,10 @@ function parseManifest(value) {
   if (addresses !== void 0 && (!Array.isArray(addresses) || addresses.length < 1 || addresses.length > 16 || new Set(addresses).size !== addresses.length || addresses.some((address) => !canonicalHttpAddress(address)))) {
     throw new Error("Invalid HTTP server addresses");
   }
+  const origins = value.localNetworkOrigins;
+  if (origins !== void 0 && (!capabilities.includes("internet") || !Array.isArray(origins) || origins.length < 1 || origins.length > 16 || new Set(origins).size !== origins.length || origins.some((origin) => typeof origin !== "string" || localNetworkOrigin(origin) !== origin))) {
+    throw new Error("Invalid local network origins");
+  }
   let service;
   if (background !== void 0) {
     if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440) throw new Error("Invalid background service");
@@ -119,6 +149,7 @@ function parseManifest(value) {
     },
     capabilities,
     ...addresses ? { httpServerAddresses: addresses } : {},
+    ...origins ? { localNetworkOrigins: origins } : {},
     ...service ? { background: service } : {}
   };
 }

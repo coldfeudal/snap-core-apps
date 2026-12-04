@@ -35,11 +35,18 @@ test("build, inspect and prepare a signed background package listing", async () 
     });
     command("pack-app.mjs", ["keygen", key]);
     const example = JSON.parse(await readFile(manifestFile, "utf8"));
-    const manifest = { ...example, id: "example-sdk", capabilities: ["notifications", "background"] };
+    const manifest = {
+      ...example,
+      id: "example-sdk",
+      capabilities: ["notifications", "background", "internet"],
+      localNetworkOrigins: ["http://127.0.0.1:8080", "https://[fd00::1]"],
+    };
     const build = ["build", app, key, packageFile];
 
-    await writeFile(manifestFile, JSON.stringify({ ...manifest, capabilities: ["notifications"] }));
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, capabilities: ["notifications", "internet"] }));
     command("pack-app.mjs", build, /must be declared together/);
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, localNetworkOrigins: ["https://example.com"] }));
+    command("pack-app.mjs", build, /Invalid local network origins/);
     await writeFile(manifestFile, JSON.stringify({ ...manifest, background: { ...manifest.background, intervalMinutes: 4 } }));
     command("pack-app.mjs", build, /Invalid background service/);
     await writeFile(manifestFile, JSON.stringify(manifest));
