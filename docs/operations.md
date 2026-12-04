@@ -19,6 +19,9 @@ run `git sparse-checkout add entries/ab`. The built index is a release asset.
 ## Trust and publication
 
 The listing record binds an Ed25519 public key to the package and metadata.
+The bundled SDK example keeps its existing app ID and requires its original
+publisher key and GitHub account. Reuse the signed package from the stable
+Core build for the same version so its bundled and hosted copies are identical.
 Submission automation preflights the PR head and changed-file count with
 GitHub, reads only Git objects from contributor branches, trusts the validator at the
 base revision, and restricts a PR to one regular JSON record. The write job

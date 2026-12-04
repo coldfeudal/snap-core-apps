@@ -60,6 +60,14 @@ test("build, inspect and prepare a signed background package listing", async () 
     const signed = JSON.parse(await readFile(resolve(output, record), "utf8"));
     assert.deepEqual(signed.entry.capabilities, manifest.capabilities);
     assert.equal(signed.entry.digest, inspected.digest);
+
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, id: "snap-sdk-stress" }));
+    const reservedPackage = join(root, "reserved.snapp");
+    command("pack-app.mjs", ["build", app, key, reservedPackage]);
+    command("snapp.mjs", ["release", "prepare", reservedPackage, key, listing, output], /reserved for its original publisher/);
+    const metadata = JSON.parse(await readFile(listing, "utf8"));
+    await writeFile(listing, JSON.stringify({ ...metadata, namespace: "coldfeudal" }));
+    command("snapp.mjs", ["release", "prepare", reservedPackage, key, listing, output], /reserved for its original publisher/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
