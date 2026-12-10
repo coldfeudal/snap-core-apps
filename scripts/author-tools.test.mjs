@@ -40,6 +40,7 @@ test("build, inspect and prepare a signed background package listing", async () 
       id: "example-sdk",
       capabilities: ["notifications", "background", "internet"],
       localNetworkOrigins: ["http://127.0.0.1:8080", "https://[fd00::1]"],
+      storageBytes: 8_000_000,
     };
     const build = ["build", app, key, packageFile];
 
@@ -47,6 +48,8 @@ test("build, inspect and prepare a signed background package listing", async () 
     command("pack-app.mjs", build, /must be declared together/);
     await writeFile(manifestFile, JSON.stringify({ ...manifest, localNetworkOrigins: ["https://example.com"] }));
     command("pack-app.mjs", build, /Invalid local network origins/);
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, storageBytes: 5_000_000 }));
+    command("pack-app.mjs", build, /Invalid private storage quota/);
     await writeFile(manifestFile, JSON.stringify({ ...manifest, background: { ...manifest.background, intervalMinutes: 4 } }));
     command("pack-app.mjs", build, /Invalid background service/);
     await writeFile(manifestFile, JSON.stringify(manifest));

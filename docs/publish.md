@@ -91,6 +91,14 @@ Keys contain lowercase letters, digits, underscores or hyphens, start with
 a letter or digit, and contain at most 63 characters. The user can keep or
 delete app data when uninstalling.
 
+### Request more private storage
+
+For apps that need more than the default 5 MB of private storage, set
+`storageBytes` in `snapp.json` to the requested total in bytes, above
+5,000,000 and up to 128,000,000. The user can decline the increase and
+still install the app. A focused main window can read the limit with
+`snapApp.data.quota()` and ask again with `snapApp.data.requestQuota(bytes)`.
+
 ### Request a local HTTP server address
 
 Use the optional `httpServerAddresses` array in `snapp.json` to show requested
