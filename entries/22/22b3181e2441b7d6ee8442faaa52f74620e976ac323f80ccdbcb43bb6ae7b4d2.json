@@ -1,32 +1,4 @@
 {
-  "entry": {
-    "id": "coldfeudal-timer-smoke",
-    "name": "Snap Core Timer Test",
-    "version": "1.0.3",
-    "coreApi": {
-      "min": 1,
-      "max": 1
-    },
-    "capabilities": [
-      "notifications"
-    ],
-    "namespace": "coldfeudal",
-    "description": "A smoke-test timer for the Snap Core marketplace.",
-    "tags": [
-      "timer",
-      "test"
-    ],
-    "runtime": "sandbox",
-    "publisher": "8ca33df561b434e796b5eac4086076ccefc39e75133f9e470f5a1d769da8e279",
-    "digest": "ceedc44df5df968df4e83793fcc86f8f0b79aa9fea7dfb42fd9d16c63df0e4e0",
-    "bytes": 1140,
-    "source": {
-      "kind": "release",
-      "repository": "coldfeudal/snapp-builds",
-      "tag": "timer-smoke-v1.0.3",
-      "asset": "timer-smoke.snapp"
-    }
-  },
-  "key": "MCowBQYDK2VwAyEAk+HCGKOTKsVPl8UftAE4mx/MDjbfBGE8j65Tqo5wWy8=",
-  "signature": "jNgPfSnGu6qJT5waz3ibxb3DYw0D7c8nr/I5EZ2hauXkBV36kRD5VAVBLvwI/an2O2Y+8w4N1YO9vRi6lY2ADg=="
+  "remove": "c42439ef73f4cb6558596ea9db4380e86738e98347af0e6ece62d60011191650",
+  "signature": "YpGhh474qi5KsDGKxmdXIimwQk6fx4NB1mJHlXlDUl/alSevVxzcWeC4/0r2E8p+zUcdrDLCJPLgIJSxbcMYAw=="
 }
