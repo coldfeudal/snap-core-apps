@@ -116,6 +116,11 @@ For example, use `"protocolSchemes": ["my-app-links"]` and
 the app still requests it from its main window through the SDK. Core
 registers it if Windows has no conflicting handler and policy permits it.
 
+On Windows, `"filesystemRead": true` requests separate approval at
+installation for reading the files available to the OS user. Obtain a
+document-scoped handle through the SDK. Use the file and folder pickers
+when the app only needs access to specific user-selected data.
+
 Use the optional `httpServerAddresses` array in `snapp.json` to show requested
 IP addresses in the installation review. Each address is a separate choice.
 For example, `["127.0.0.1", "::1"]` requests IPv4 and IPv6 loopback. Use

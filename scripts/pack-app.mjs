@@ -176,6 +176,7 @@ function parseManifest(value) {
     "httpServerAddresses",
     "localNetworkOrigins",
     "storageBytes",
+    "filesystemRead",
     "background"
   ]) || value.schemaVersion !== 1) throw new UnsupportedAppManifestError();
   const {
@@ -206,6 +207,7 @@ function parseManifest(value) {
   const fileExtensions = registrationNames(value.fileExtensions, appFileExtension, "file extensions");
   const storageBytes = value.storageBytes;
   if (storageBytes !== void 0 && !validStorageIncrease(storageBytes)) throw new Error("Invalid private storage quota");
+  if (value.filesystemRead !== void 0 && value.filesystemRead !== true) throw new Error("Invalid filesystem read declaration");
   const addresses = value.httpServerAddresses;
   if (addresses !== void 0 && (!Array.isArray(addresses) || addresses.length < 1 || addresses.length > 16 || new Set(addresses).size !== addresses.length || addresses.some((address) => !canonicalHttpAddress(address)))) {
     throw new Error("Invalid HTTP server addresses");
@@ -240,6 +242,7 @@ function parseManifest(value) {
     ...addresses ? { httpServerAddresses: addresses } : {},
     ...origins ? { localNetworkOrigins: origins } : {},
     ...storageBytes ? { storageBytes } : {},
+    ...value.filesystemRead ? { filesystemRead: true } : {},
     ...service ? { background: service } : {}
   };
 }

@@ -42,6 +42,7 @@ test("build, inspect and prepare a signed background package listing", async () 
       desktopPermissions: ["tray", "awake"],
       protocolSchemes: ["example-sdk-links"],
       fileExtensions: [".example-sdk-data"],
+      filesystemRead: true,
       localNetworkOrigins: ["http://127.0.0.1:8080", "https://[fd00::1]"],
       storageBytes: 8_000_000,
     };
@@ -55,6 +56,8 @@ test("build, inspect and prepare a signed background package listing", async () 
     command("pack-app.mjs", build, /Invalid URI schemes/);
     await writeFile(manifestFile, JSON.stringify({ ...manifest, fileExtensions: [".exe"] }));
     command("pack-app.mjs", build, /Invalid file extensions/);
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, filesystemRead: "write" }));
+    command("pack-app.mjs", build, /Invalid filesystem read declaration/);
     await writeFile(manifestFile, JSON.stringify({ ...manifest, capabilities: ["notifications", "internet"] }));
     command("pack-app.mjs", build, /must be declared together/);
     await writeFile(manifestFile, JSON.stringify({ ...manifest, localNetworkOrigins: ["https://example.com"] }));
