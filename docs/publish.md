@@ -187,10 +187,17 @@ For a regression in the package itself, publish the fix as a higher app version.
 
 ## Request an SDK capability
 
-Open a [capability request](https://github.com/coldfeudal/snap-core-apps/issues/new?template=sdk-capability.yml)
-when the SDK lacks an operation or when an existing operation cannot support
-your app's workflow. Include enough detail for a maintainer to reproduce the
-gap and check the proposed behavior.
+Use the permission-scoped SDK for every operation it supports. For an
+unsupported operation, prototype the workflow first. The planned hybrid
+runtime will let you keep that small part in an explicitly approved,
+unrestricted Node backend while the rest of the app uses the SDK.
+
+Once the complete workflow is working and its requirements are clear, open
+one [capability request](https://github.com/coldfeudal/snap-core-apps/issues/new?template=sdk-capability.yml)
+for the related gaps in that workflow. After Snap Core adds the required
+operations, migrate to the SDK and remove the corresponding backend code.
+Include enough detail for a maintainer to reproduce the gap and check
+the proposed behavior.
 
 - Name the missing operation, the SDK and Core versions you tested, and the
   existing operations you tried.
