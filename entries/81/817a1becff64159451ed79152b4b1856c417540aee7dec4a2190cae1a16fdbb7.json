@@ -1,8 +1,8 @@
 {
   "entry": {
     "id": "snap-sdk-stress",
-    "name": "Приложение-пример Snap SDK",
-    "version": "1.1.0",
+    "name": "Пример Snap SDK",
+    "version": "1.1.2",
     "coreApi": {
       "min": 1,
       "max": 1
@@ -21,15 +21,22 @@
     ],
     "runtime": "sandbox",
     "publisher": "8e8035362ec7dbe01852dccc6bed7a36d24318338f4362022e601484e21d5f2f",
-    "digest": "098f8bdc9b20f4ecaa47e726b60f2366903d15f50502b14878dda343a7db3397",
-    "bytes": 190243,
+    "digest": "fa0279a011ff83f321d51eef289f6240d616a96fc051b99a7468c3fc2c2fe2b5",
+    "bytes": 293581,
     "source": {
       "kind": "release",
       "repository": "coldfeudal/snapp-builds",
-      "tag": "sdk-example-v1.1.0",
+      "tag": "sdk-example-v1.1.2",
       "asset": "sdk-example.snapp"
+    },
+    "image": {
+      "repository": "coldfeudal/snapp-builds",
+      "commit": "2d08ceec3b01e3e86c4fe8dbcb131783a488514a",
+      "path": "artwork/sdk-example.png",
+      "digest": "d6508dc97a1a06f643f9324b18e4bb1af5720b122c5128ece6cf6f8a2834e95f",
+      "bytes": 100275
     }
   },
   "key": "MCowBQYDK2VwAyEAuIDX26tSWP7VFHuhWMenopnSy9mYg0r8Mv+A2VYD49o=",
-  "signature": "OCs9jZQp0CMJszgKUm2FRO+1sqUtN4vG+anPx+00ZA62vCq/7xTgGcjn1zGUdzLk0+SgL94yTWDNB1tVtC8XAw=="
+  "signature": "iCtsySM94j5vpXkKcv8xRQNdeTgwzbo8SeFlx1BBYJy/TdGZ762kbhkws/1IPhik9t6UoMFlua9HSkSrcVoaDA=="
 }
