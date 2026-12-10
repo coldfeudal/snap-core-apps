@@ -93,6 +93,7 @@ function parseManifest(value) {
     "coreApi",
     "capabilities",
     "requiredCapabilities",
+    "desktopPermissions",
     "httpServerAddresses",
     "localNetworkOrigins",
     "storageBytes",
@@ -115,6 +116,10 @@ function parseManifest(value) {
     "max"
   ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
   const capabilities = parseAppCapabilities(value.capabilities);
+  const desktop = value.desktopPermissions;
+  if (desktop !== void 0 && (!Array.isArray(desktop) || !desktop.length || desktop.length > 2
+    || desktop.some((permission) => permission !== "tray" && permission !== "awake")
+    || new Set(desktop).size !== desktop.length)) throw new Error("Invalid desktop permissions");
   const storageBytes = value.storageBytes;
   if (storageBytes !== void 0 && (!Number.isSafeInteger(storageBytes) || storageBytes <= 5e6 || storageBytes > 128e6)) throw new Error("Invalid private storage quota");
   const addresses = value.httpServerAddresses;
@@ -145,6 +150,7 @@ function parseManifest(value) {
       max: coreApi.max
     },
     capabilities,
+    ...desktop ? { desktopPermissions: desktop } : {},
     ...addresses ? { httpServerAddresses: addresses } : {},
     ...origins ? { localNetworkOrigins: origins } : {},
     ...storageBytes ? { storageBytes } : {},

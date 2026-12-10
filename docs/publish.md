@@ -99,6 +99,14 @@ For apps that need more than the default 5 MB of private storage, set
 still install the app. A focused main window can read the limit with
 `snapApp.data.quota()` and ask again with `snapApp.data.requestQuota(bytes)`.
 
+### Request a tray icon or sleep blocker
+
+On Core versions that support this field, set `"desktopPermissions": ["tray",
+"awake"]` in `snapp.json` to request approval at installation. Include only
+the permissions the app uses. The app still calls the SDK from its main
+window to start each lease. Core asks at runtime for any unapproved
+request under the global **Ask** rule.
+
 ### Request a local HTTP server address
 
 Use the optional `httpServerAddresses` array in `snapp.json` to show requested
