@@ -6,15 +6,92 @@ import {
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
+// electron/registeredUriSchemes.ts
+var registeredUriSchemes = new Set(`
+    aaa aaas about acap acct acd ace aceap acedp aceep
+    acelp aceup acr adiumxtra adt aet afp afs agtp aim
+    alter amss android appdata apt ar ari ark ars arv
+    at attachment aw barion bb beshare bitcoin bitcoincash bl blob
+    bluetooth bolo brid browserext cabal caip calculator callto canactid cap
+    cast casts chrome chrome-extension cid cm coap coap+tcp coap+ws coaps
+    coaps+tcp coaps+ws com-eventbrite-attendee content content-type creduent crid cstr cttps cvs
+    dab dat data dav dhttp diaspora dict did dilithium3 dis
+    dlna-playcontainer dlna-playsingle dnp dns dntp doi donau dpp drm drop
+    dtmi dtn dvb dvx dweb ed2k eid elsi embedded ens
+    esim ethereum example ez facetime fax feed feedready fido file
+    filesystem finger first-run-pen-experience fish fm ftp fuchsia-pkg gcx gdsi geo
+    gg git gitoid gizmoproject go gopher graph grd gsos gtalk
+    h323 haie ham hcap hcp hs20 http https hxxp hxxps
+    hydrazone hyper i0 iax ibi ibi- icap icon ilstring im
+    imap info interaction iotdisco ipfs ipn ipns ipp ipps iqa
+    irc irc6 ircs iris iris.beep iris.lwz iris.xpc iris.xpcs isostore itms
+    jabber jar jms keyparc lastfm lbry ldap ldaps leaptofrogans lid
+    linkid locus lorawan lpa lvlt magnet mailserver mailto maps market
+    matrix maya mdoc mdoc-openid4vp message microsoft.windows.camera microsoft.windows.camera.multipicker microsoft.windows.camera.picker mid mms
+    modem mongodb moz mqtt mqtts ms-access ms-appinstaller ms-browser-extension ms-calculator ms-clicktocommunicate
+    ms-drive-to ms-enrollment ms-excel ms-eyecontrolspeech ms-gamebarservices ms-gamingoverlay ms-getoffice ms-help ms-infopath ms-inputapp
+    ms-launchremotedesktop ms-lockscreencomponent-config ms-media-stream-id ms-meetnow ms-mixedrealitycapture ms-mobileplans ms-newsandinterests ms-officeapp ms-people ms-personacard
+    ms-powerpoint ms-project ms-publisher ms-recall ms-remotedesktop ms-remotedesktop-launch ms-restoretabcompanion ms-screenclip ms-screensketch ms-search
+    ms-search-repair ms-secondary-screen-controller ms-secondary-screen-setup ms-settings ms-settings-airplanemode ms-settings-bluetooth ms-settings-camera ms-settings-cellular ms-settings-cloudstorage ms-settings-connectabledevices
+    ms-settings-displays-topology ms-settings-emailandaccounts ms-settings-language ms-settings-location ms-settings-lock ms-settings-nfctransactions ms-settings-notifications ms-settings-power ms-settings-privacy ms-settings-proximity
+    ms-settings-screenrotation ms-settings-wifi ms-settings-workplace ms-spd ms-stickers ms-sttoverlay ms-transit-to ms-useractivityset ms-uup ms-virtualtouchpad
+    ms-visio ms-walk-to ms-whiteboard ms-whiteboard-cmd ms-widgetboard ms-widgets ms-word msnim msrp msrps
+    mss mt mtqp mtrust mumble mupdate musik mvn mvrp mvrps
+    myceta news nfs ni nih nntp nostr notes npamp num
+    ocf oid onenote onenote-cmd op opaquelocktoken openid openpgp4fpr opns ord
+    ordmail otpauth p1 pack palm paparazzi payment payto pbcp pkcs11
+    pkg platform pop pres prospero proxy psyc pttp pwid qb
+    query quic-transport redis rediss reload res resource rmi rsync rtmfp
+    rtmp rtsp rtsps rtspu rttp sarif secondlife secret-token seki service
+    session sftp sgn shc shelter shttp sieve simpleledger simplex sip
+    sips skype smb smp sms smtp snews snmp sns soap.beep
+    soap.beeps soldat spacify spiffe spotify ssb ssh sss starknet steam
+    stun stuns submit svn swh swid swidpath tag taler tcxp
+    teamspeak teapot teapots tel teliaeid telnet tftp things thismessage thzp
+    tii tip tn3270 tool tttps turn turns tv udp una
+    unreal upn upt urn ust ut2004 uuaid uuid-in-package v-event vemmi
+    ventrilo ves videotex view-source vnc vscode vscode-insiders vsls w3 wais
+    wasm wasm-js wcr web+ap web+interaction web3 webcal wifi wpid ws
+    wss wtai wyciwyg xcompute xcon xcon-userid xfire xftp xmlrpc.beep xmlrpc.beeps
+    xmpp xrcp xri xudanu ymsgr z39.50 z39.50r z39.50s ztdnaid
+`.trim().split(/\s+/));
+
+// electron/appRegistrationNames.ts
+var schemePattern = /^[a-z][a-z0-9+.-]{1,39}$/;
+var internalSchemes = /* @__PURE__ */ new Set(["chrome-devtools", "devtools", "electron", "search", "search-ms", "shell", "snap-app", "snap-core", "snapp"]);
+var reservedExtensions = new Set("bat cab cmd com cpl dll exe hta inf ins isp js jse lnk msc msi msp ocx pif ps1 psm1 reg scr sct snap snapp sys url vb vbe vbs wsc wsf wsh".split(" "));
+function validProtocolSchemeName(value) {
+  return typeof value === "string" && value.length <= 40 && schemePattern.exec(value)?.[0] === value;
+}
+function appProtocolScheme(scheme) {
+  if (!validProtocolSchemeName(scheme) || registeredUriSchemes.has(scheme) || internalSchemes.has(scheme) || scheme.startsWith("ms-") || scheme.startsWith("windows.") || scheme.startsWith("chrome-")) return void 0;
+  return scheme;
+}
+function validFileExtension(value) {
+  return typeof value === "string" && /^\.[a-z][a-z0-9-]{1,39}$/.exec(value)?.[0] === value;
+}
+function appFileExtension(value) {
+  return validFileExtension(value) && !reservedExtensions.has(value.slice(1)) ? value : void 0;
+}
+
 // electron/appContract.ts
 var CORE_API_VERSION = 1;
 var MAX_FILE_EXPORT_BYTES = 64 * 1024;
 var MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
 var MAX_APP_DATA_BYTES = 1024 * 1024;
+var DEFAULT_APP_STORAGE_BYTES = 5e6;
+var MAX_APP_STORAGE_BYTES = 128e6;
+function validStorageIncrease(bytes) {
+  return typeof bytes === "number" && Number.isSafeInteger(bytes) && bytes > DEFAULT_APP_STORAGE_BYTES && bytes <= MAX_APP_STORAGE_BYTES;
+}
 var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
 var MAX_HTTP_CHUNK_BYTES = 64 * 1024;
 var MAX_HTTP_BATCH_BYTES = 512 * 1024;
 var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
+var desktopPermissions = ["tray", "awake"];
+function isDesktopPermission(value) {
+  return desktopPermissions.some((permission) => permission === value);
+}
 function localNetworkAddress(url) {
   const host = url.hostname;
   if (host === "localhost") return "127.0.0.1";
@@ -94,6 +171,8 @@ function parseManifest(value) {
     "capabilities",
     "requiredCapabilities",
     "desktopPermissions",
+    "protocolSchemes",
+    "fileExtensions",
     "httpServerAddresses",
     "localNetworkOrigins",
     "storageBytes",
@@ -117,11 +196,16 @@ function parseManifest(value) {
   ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
   const capabilities = parseAppCapabilities(value.capabilities);
   const desktop = value.desktopPermissions;
-  if (desktop !== void 0 && (!Array.isArray(desktop) || !desktop.length || desktop.length > 2
-    || desktop.some((permission) => permission !== "tray" && permission !== "awake")
-    || new Set(desktop).size !== desktop.length)) throw new Error("Invalid desktop permissions");
+  if (desktop !== void 0 && (!Array.isArray(desktop) || !desktop.length || desktop.length > desktopPermissions.length || desktop.some((permission) => !isDesktopPermission(permission)) || new Set(desktop).size !== desktop.length)) throw new Error("Invalid desktop permissions");
+  function registrationNames(input, resolve, field) {
+    if (input === void 0) return void 0;
+    if (!Array.isArray(input) || !input.length || input.length > 4 || new Set(input).size !== input.length || input.some((value2) => resolve(value2) === void 0)) throw new Error("Invalid " + field);
+    return input;
+  }
+  const protocolSchemes = registrationNames(value.protocolSchemes, appProtocolScheme, "URI schemes");
+  const fileExtensions = registrationNames(value.fileExtensions, appFileExtension, "file extensions");
   const storageBytes = value.storageBytes;
-  if (storageBytes !== void 0 && (!Number.isSafeInteger(storageBytes) || storageBytes <= 5e6 || storageBytes > 128e6)) throw new Error("Invalid private storage quota");
+  if (storageBytes !== void 0 && !validStorageIncrease(storageBytes)) throw new Error("Invalid private storage quota");
   const addresses = value.httpServerAddresses;
   if (addresses !== void 0 && (!Array.isArray(addresses) || addresses.length < 1 || addresses.length > 16 || new Set(addresses).size !== addresses.length || addresses.some((address) => !canonicalHttpAddress(address)))) {
     throw new Error("Invalid HTTP server addresses");
@@ -151,6 +235,8 @@ function parseManifest(value) {
     },
     capabilities,
     ...desktop ? { desktopPermissions: desktop } : {},
+    ...protocolSchemes ? { protocolSchemes } : {},
+    ...fileExtensions ? { fileExtensions } : {},
     ...addresses ? { httpServerAddresses: addresses } : {},
     ...origins ? { localNetworkOrigins: origins } : {},
     ...storageBytes ? { storageBytes } : {},

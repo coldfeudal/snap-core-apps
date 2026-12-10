@@ -109,6 +109,13 @@ request under the global **Ask** rule.
 
 ### Request a local HTTP server address
 
+Use optional `protocolSchemes` and `fileExtensions` arrays to request Windows
+handlers during installation. Each array accepts up to four exact names.
+For example, use `"protocolSchemes": ["my-app-links"]` and
+`"fileExtensions": [".my-app-data"]`. After the user approves a name,
+the app still requests it from its main window through the SDK. Core
+registers it if Windows has no conflicting handler and policy permits it.
+
 Use the optional `httpServerAddresses` array in `snapp.json` to show requested
 IP addresses in the installation review. Each address is a separate choice.
 For example, `["127.0.0.1", "::1"]` requests IPv4 and IPv6 loopback. Use
