@@ -254,6 +254,13 @@ Use `localNetworkOrigins` and local `databaseRequests` in the package manifest
 to request LAN-only access. Public database profiles require the
 `internet` capability. Keep database credentials out of the manifest.
 
+On Windows, declare up to four custom extensions in `fileExtensions`, then
+optionally map an extension to a packaged PNG in `fileTypeIcons`, for example
+`{".project-doc": "icons/document.png"}`. Use a case-sensitive package-relative
+path. PNGs are limited to 512 KiB and 1024 × 1024 pixels. Core applies the icon
+when the app requests and receives the matching Windows association. A catalog
+containing this field uses schema 7.
+
 `snapp release prepare` copies the verified package manifest into the
 publisher-signed record as `installManifest`. Snap Core can then show the
 package's permission requests before downloading it. The catalog binds the

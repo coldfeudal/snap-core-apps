@@ -84,7 +84,7 @@ function isAppRateScope(value) {
 function parseAppRate(value) {
   if (value === null) return null;
   if (typeof value !== "object" || !value || !("count" in value) || !("seconds" in value) || Object.keys(value).length !== 2 || typeof value.count !== "number" || !Number.isInteger(value.count) || value.count < 1 || value.count > maxRateCount || typeof value.seconds !== "number" || !Number.isInteger(value.seconds) || value.seconds < 1 || value.seconds > maxRateSeconds) {
-    throw new Error("Укажите частоту от 1 до 100 событий и интервал от 1 до 3600 секунд.");
+    throw new Error("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0447\u0430\u0441\u0442\u043E\u0442\u0443 \u043E\u0442 1 \u0434\u043E 100 \u0441\u043E\u0431\u044B\u0442\u0438\u0439 \u0438 \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u043E\u0442 1 \u0434\u043E 3600 \u0441\u0435\u043A\u0443\u043D\u0434.");
   }
   return { count: value.count, seconds: value.seconds };
 }
@@ -169,6 +169,9 @@ function parseAppCapabilities(capabilities) {
 function isBackendPath(filename) {
   return filename.toLowerCase().split("/")[0] === "backend";
 }
+function validPackagePath(name) {
+  return name.length <= 240 && name.split("/").every((part) => /^[a-z0-9_-][a-z0-9._-]{0,99}$/i.test(part) && !part.endsWith(".") && !/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part));
+}
 function record(value) {
   return typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }
@@ -186,20 +189,20 @@ function validAppVersion(version) {
 }
 var UnsupportedAppManifestError = class extends Error {
   constructor() {
-    super("Схема манифеста пакета не поддерживается этой версией Snap Core.");
+    super("\u0421\u0445\u0435\u043C\u0430 \u043C\u0430\u043D\u0438\u0444\u0435\u0441\u0442\u0430 \u043F\u0430\u043A\u0435\u0442\u0430 \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u044D\u0442\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 Snap Core.");
   }
 };
 function parseAppDatabaseRequest(value) {
   if (!record(value) || !keys(value, ["engine", "name", "hostname", "port", "database", "mode", "local"])) {
-    throw new Error("Недопустимый запрос профиля базы данных.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0437\u0430\u043F\u0440\u043E\u0441 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0431\u0430\u0437\u044B \u0434\u0430\u043D\u043D\u044B\u0445.");
   }
   const { engine, name, hostname, port, database, mode, local } = value;
   if (!isDatabaseEngine(engine) || typeof name !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(name) || typeof hostname !== "string" || !/^[a-z0-9.:-]{1,253}$/.test(hostname) || typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535 || !validDatabaseName(engine, database) || mode !== "read" && mode !== "write" || typeof local !== "boolean") {
-    throw new Error("Недопустимый запрос профиля базы данных.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0437\u0430\u043F\u0440\u043E\u0441 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0431\u0430\u0437\u044B \u0434\u0430\u043D\u043D\u044B\u0445.");
   }
   const url = URL.parse(hostname.includes(":") ? "https://[" + hostname + "]/" : "https://" + hostname + "/");
   if (!url || url.hostname.replace(/^\[|\]$/g, "") !== hostname || Boolean(localNetworkAddress(url)) !== local || !hostname.includes(":") && !/^\d+\.\d+\.\d+\.\d+$/.test(hostname) && !hostname.split(".").every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) {
-    throw new Error("Недопустимый адрес профиля базы данных.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0430\u0434\u0440\u0435\u0441 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0431\u0430\u0437\u044B \u0434\u0430\u043D\u043D\u044B\u0445.");
   }
   return { engine, name, hostname, port, database, mode, local };
 }
@@ -216,6 +219,7 @@ function parseManifest(value) {
     "desktopPermissions",
     "protocolSchemes",
     "fileExtensions",
+    "fileTypeIcons",
     "httpServerAddresses",
     "localNetworkOrigins",
     "storageBytes",
@@ -266,6 +270,11 @@ function parseManifest(value) {
   }
   const protocolSchemes = registrationNames(value.protocolSchemes, appProtocolScheme, "URI schemes");
   const fileExtensions = registrationNames(value.fileExtensions, appFileExtension, "file extensions");
+  let fileTypeIcons;
+  if (value.fileTypeIcons !== void 0) {
+    if (!record(value.fileTypeIcons) || !Object.keys(value.fileTypeIcons).length || !fileExtensions || !keys(value.fileTypeIcons, fileExtensions) || Object.values(value.fileTypeIcons).some((icon) => typeof icon !== "string" || !validPackagePath(icon) || isBackendPath(icon) || !icon.endsWith(".png"))) throw new Error("Invalid file type icons");
+    fileTypeIcons = value.fileTypeIcons;
+  }
   const storageBytes = value.storageBytes;
   if (storageBytes !== void 0 && !validStorageIncrease(storageBytes)) throw new Error("Invalid private storage quota");
   if (value.filesystemRead !== void 0 && value.filesystemRead !== true) throw new Error("Invalid filesystem read declaration");
@@ -326,6 +335,7 @@ function parseManifest(value) {
     ...desktop ? { desktopPermissions: desktop } : {},
     ...protocolSchemes ? { protocolSchemes } : {},
     ...fileExtensions ? { fileExtensions } : {},
+    ...fileTypeIcons ? { fileTypeIcons } : {},
     ...addresses ? { httpServerAddresses: addresses } : {},
     ...origins ? { localNetworkOrigins: origins } : {},
     ...storageBytes ? { storageBytes } : {},
@@ -387,21 +397,22 @@ function allowedPackageFile(name, manifest) {
   const extension = extname(name).toLowerCase();
   return Boolean(manifest.backend && name.startsWith("backend/") && (backendExtensions.has(extension) || manifest.backend.server && contentTypes[extension]));
 }
-function validPackagePath(name) {
-  return name.length <= 240 && name.split("/").every((part) => /^[a-z0-9_-][a-z0-9._-]{0,99}$/i.test(part) && !part.endsWith(".") && !/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part));
+var MAX_APP_ICON_BYTES = 512 * 1024;
+function validAppIconPng(bytes) {
+  return bytes.length >= 33 && bytes.length <= MAX_APP_ICON_BYTES && bytes.readBigUInt64BE(0) === 0x89504e470d0a1a0an && bytes.readUInt32BE(8) === 13 && bytes.toString("ascii", 12, 16) === "IHDR" && bytes.readUInt32BE(16) > 0 && bytes.readUInt32BE(16) <= 1024 && bytes.readUInt32BE(20) > 0 && bytes.readUInt32BE(20) <= 1024;
 }
 async function readAppPackageBytes(filename) {
-  if (extname(filename).toLowerCase() !== `.${APP_PACKAGE_EXTENSION}`) throw new Error(`Выберите пакет .${APP_PACKAGE_EXTENSION}.`);
+  if (extname(filename).toLowerCase() !== `.${APP_PACKAGE_EXTENSION}`) throw new Error(`\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043F\u0430\u043A\u0435\u0442 .${APP_PACKAGE_EXTENSION}.`);
   const handle = await open(filename, "r");
   let bytes;
   try {
     const info = await handle.stat();
     if (!info.isFile() || info.size <= headerSize || info.size > MAX_APP_PACKAGE_BYTES) {
-      throw new Error("Недопустимый размер пакета.");
+      throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u043F\u0430\u043A\u0435\u0442\u0430.");
     }
     bytes = Buffer.alloc(info.size);
     const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
-    if (bytesRead !== bytes.length || (await handle.stat()).size !== bytes.length) throw new Error("Пакет изменился при чтении.");
+    if (bytesRead !== bytes.length || (await handle.stat()).size !== bytes.length) throw new Error("\u041F\u0430\u043A\u0435\u0442 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F \u043F\u0440\u0438 \u0447\u0442\u0435\u043D\u0438\u0438.");
   } finally {
     await handle.close();
   }
@@ -413,11 +424,11 @@ async function readAppPackage(filename) {
 var AppPackageDigestError = class extends Error {
 };
 async function decodeAppPackage(bytes, expectedDigest) {
-  if (bytes.length > MAX_APP_PACKAGE_BYTES) throw new Error("Недопустимый размер пакета.");
+  if (bytes.length > MAX_APP_PACKAGE_BYTES) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u043F\u0430\u043A\u0435\u0442\u0430.");
   const digest = createHash("sha256").update(bytes).digest("hex");
   if (expectedDigest !== void 0 && expectedDigest !== digest) throw new AppPackageDigestError();
-  if (bytes.length <= headerSize) throw new Error("Недопустимый размер пакета.");
-  if (!bytes.subarray(0, magic.length).equals(magic)) throw new Error("Неизвестный формат пакета.");
+  if (bytes.length <= headerSize) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u043F\u0430\u043A\u0435\u0442\u0430.");
+  if (!bytes.subarray(0, magic.length).equals(magic)) throw new Error("\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u043F\u0430\u043A\u0435\u0442\u0430.");
   const encodedKey = bytes.subarray(magic.length, magic.length + keySize);
   const signature = bytes.subarray(magic.length + keySize, headerSize);
   const payload = bytes.subarray(headerSize);
@@ -427,24 +438,24 @@ async function decodeAppPackage(bytes, expectedDigest) {
     type: "spki"
   });
   if (key.asymmetricKeyType !== "ed25519" || !verify(null, payload, key, signature)) {
-    throw new Error("Подпись пакета недействительна.");
+    throw new Error("\u041F\u043E\u0434\u043F\u0438\u0441\u044C \u043F\u0430\u043A\u0435\u0442\u0430 \u043D\u0435\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u0430.");
   }
   const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(
     await expand(payload, { maxOutputLength: expandedLimit })
   ));
   if (!parsed || typeof parsed !== "object" || !("manifest" in parsed) || !("files" in parsed) || Object.keys(parsed).length !== 2 || !Array.isArray(parsed.files) || parsed.files.length > 2048) {
-    throw new Error("Неверное содержимое пакета.");
+    throw new Error("\u041D\u0435\u0432\u0435\u0440\u043D\u043E\u0435 \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u043C\u043E\u0435 \u043F\u0430\u043A\u0435\u0442\u0430.");
   }
   const manifest = parseManifest(parsed.manifest);
   if (manifest.coreApi.min > CORE_API_VERSION || manifest.coreApi.max < CORE_API_VERSION) {
-    throw new Error("Версия приложения несовместима с этим Snap Core.");
+    throw new Error("\u0412\u0435\u0440\u0441\u0438\u044F \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u043D\u0435\u0441\u043E\u0432\u043C\u0435\u0441\u0442\u0438\u043C\u0430 \u0441 \u044D\u0442\u0438\u043C Snap Core.");
   }
   const files = /* @__PURE__ */ new Map();
   const names = /* @__PURE__ */ new Set();
   const folders = /* @__PURE__ */ new Set();
   for (const file of parsed.files) {
     if (!Array.isArray(file) || file.length !== 2 || typeof file[0] !== "string" || typeof file[1] !== "string") {
-      throw new Error("Неверная запись файла.");
+      throw new Error("\u041D\u0435\u0432\u0435\u0440\u043D\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u0444\u0430\u0439\u043B\u0430.");
     }
     const [
       name,
@@ -452,21 +463,25 @@ async function decodeAppPackage(bytes, expectedDigest) {
     ] = file;
     const lower = name.toLowerCase();
     if (!validPackagePath(name) || !allowedPackageFile(name, manifest) || names.has(lower) || folders.has(lower)) {
-      throw new Error("Недопустимый путь файла или совпадение имён в пакете.");
+      throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u043F\u0443\u0442\u044C \u0444\u0430\u0439\u043B\u0430 \u0438\u043B\u0438 \u0441\u043E\u0432\u043F\u0430\u0434\u0435\u043D\u0438\u0435 \u0438\u043C\u0451\u043D \u0432 \u043F\u0430\u043A\u0435\u0442\u0435.");
     }
     for (let slash = lower.indexOf("/"); slash !== -1; slash = lower.indexOf("/", slash + 1)) {
       const folder = lower.slice(0, slash);
-      if (names.has(folder)) throw new Error("Файл и папка имеют одинаковый путь.");
+      if (names.has(folder)) throw new Error("\u0424\u0430\u0439\u043B \u0438 \u043F\u0430\u043F\u043A\u0430 \u0438\u043C\u0435\u044E\u0442 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0439 \u043F\u0443\u0442\u044C.");
       folders.add(folder);
     }
     const buffer = Buffer.from(data, "base64");
-    if (buffer.toString("base64") !== data || buffer.length > MAX_APP_FILE_BYTES) throw new Error("Недопустимые данные файла.");
+    if (buffer.toString("base64") !== data || buffer.length > MAX_APP_FILE_BYTES) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u0430.");
     names.add(lower);
     files.set(name, buffer);
   }
-  if ((!manifest.backend?.server || manifest.backend.rendererOnly) && !files.has(manifest.entry)) throw new Error("В пакете нет точки входа.");
-  if (manifest.background && !files.has(manifest.background.entry)) throw new Error("В пакете нет модуля фоновой службы.");
-  if (manifest.backend && !files.has(manifest.backend.entry)) throw new Error("В пакете нет точки входа бэкенда.");
+  if ((!manifest.backend?.server || manifest.backend.rendererOnly) && !files.has(manifest.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u0442\u043E\u0447\u043A\u0438 \u0432\u0445\u043E\u0434\u0430.");
+  if (manifest.background && !files.has(manifest.background.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u043C\u043E\u0434\u0443\u043B\u044F \u0444\u043E\u043D\u043E\u0432\u043E\u0439 \u0441\u043B\u0443\u0436\u0431\u044B.");
+  if (manifest.backend && !files.has(manifest.backend.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u0442\u043E\u0447\u043A\u0438 \u0432\u0445\u043E\u0434\u0430 \u0431\u044D\u043A\u0435\u043D\u0434\u0430.");
+  for (const filename of new Set(Object.values(manifest.fileTypeIcons ?? {}))) {
+    const icon = files.get(filename);
+    if (!icon || !validAppIconPng(icon)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0439 PNG-\u0438\u043A\u043E\u043D\u043A\u0438 \u0434\u043B\u044F \u0442\u0438\u043F\u0430 \u0444\u0430\u0439\u043B\u0430.");
+  }
   return {
     manifest,
     files,

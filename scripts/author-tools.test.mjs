@@ -169,6 +169,30 @@ test("pack, submit and index LAN-only and required SSR manifests", async () => {
     runCatalog(["snapshot", updatedHead, "2", newOutput], signingKey);
     const newPayload = (await readFile(newOutput)).subarray(64);
     assert.equal(newPayload.subarray(0, 8).toString(), "SNAPCAT6");
+
+    const icons = {
+      ...hybrid, version: "1.2.0", fileExtensions: [".lan-document"],
+      fileTypeIcons: { ".lan-document": "document.png" },
+    };
+    const iconPackage = join(root, "icons.snapp");
+    const iconUpdate = join(root, "icon-update");
+    await writeFile(join(app, "document.png"), Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZkJgAAAAASUVORK5CYII=", "base64",
+    ));
+    await writeFile(manifestFile, JSON.stringify(icons));
+    command("pack-app.mjs", ["build", app, key, iconPackage]);
+    assert.equal(command("publish-app.mjs", ["prepare", iconPackage, key, listing, iconUpdate]), record);
+    await cp(join(iconUpdate, record), join(root, record));
+    git("add", "--", record);
+    git("commit", "--quiet", "-m", "Submit signed document icon update");
+    const iconsHead = git("rev-parse", "HEAD");
+    runCatalog(["validate", updatedHead, iconsHead, "example"]);
+    const iconsOutput = join(root, "icons.catalog");
+    runCatalog(["snapshot", iconsHead, "3", iconsOutput], signingKey);
+    const iconsPayload = (await readFile(iconsOutput)).subarray(64);
+    assert.equal(iconsPayload.subarray(0, 8).toString(), "SNAPCAT7");
+    const iconsIndex = JSON.parse(gunzipSync(iconsPayload.subarray(8)));
+    assert.deepEqual(iconsIndex.entries.map((entry) => entry.installManifest), [icons]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

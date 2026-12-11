@@ -92,7 +92,7 @@ function isAppRateScope(value) {
 function parseAppRate(value) {
   if (value === null) return null;
   if (typeof value !== "object" || !value || !("count" in value) || !("seconds" in value) || Object.keys(value).length !== 2 || typeof value.count !== "number" || !Number.isInteger(value.count) || value.count < 1 || value.count > maxRateCount || typeof value.seconds !== "number" || !Number.isInteger(value.seconds) || value.seconds < 1 || value.seconds > maxRateSeconds) {
-    throw new Error("Укажите частоту от 1 до 100 событий и интервал от 1 до 3600 секунд.");
+    throw new Error("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0447\u0430\u0441\u0442\u043E\u0442\u0443 \u043E\u0442 1 \u0434\u043E 100 \u0441\u043E\u0431\u044B\u0442\u0438\u0439 \u0438 \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u043E\u0442 1 \u0434\u043E 3600 \u0441\u0435\u043A\u0443\u043D\u0434.");
   }
   return { count: value.count, seconds: value.seconds };
 }
@@ -176,6 +176,9 @@ function parseAppCapabilities(capabilities) {
 function isBackendPath(filename) {
   return filename.toLowerCase().split("/")[0] === "backend";
 }
+function validPackagePath(name) {
+  return name.length <= 240 && name.split("/").every((part) => /^[a-z0-9_-][a-z0-9._-]{0,99}$/i.test(part) && !part.endsWith(".") && !/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part));
+}
 function record(value) {
   return typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }
@@ -193,20 +196,20 @@ function validAppVersion(version) {
 }
 var UnsupportedAppManifestError = class extends Error {
   constructor() {
-    super("Схема манифеста пакета не поддерживается этой версией Snap Core.");
+    super("\u0421\u0445\u0435\u043C\u0430 \u043C\u0430\u043D\u0438\u0444\u0435\u0441\u0442\u0430 \u043F\u0430\u043A\u0435\u0442\u0430 \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u044D\u0442\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 Snap Core.");
   }
 };
 function parseAppDatabaseRequest(value) {
   if (!record(value) || !keys(value, ["engine", "name", "hostname", "port", "database", "mode", "local"])) {
-    throw new Error("Недопустимый запрос профиля базы данных.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0437\u0430\u043F\u0440\u043E\u0441 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0431\u0430\u0437\u044B \u0434\u0430\u043D\u043D\u044B\u0445.");
   }
   const { engine, name, hostname, port, database, mode, local } = value;
   if (!isDatabaseEngine(engine) || typeof name !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(name) || typeof hostname !== "string" || !/^[a-z0-9.:-]{1,253}$/.test(hostname) || typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535 || !validDatabaseName(engine, database) || mode !== "read" && mode !== "write" || typeof local !== "boolean") {
-    throw new Error("Недопустимый запрос профиля базы данных.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0437\u0430\u043F\u0440\u043E\u0441 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0431\u0430\u0437\u044B \u0434\u0430\u043D\u043D\u044B\u0445.");
   }
   const url = URL.parse(hostname.includes(":") ? "https://[" + hostname + "]/" : "https://" + hostname + "/");
   if (!url || url.hostname.replace(/^\[|\]$/g, "") !== hostname || Boolean(localNetworkAddress(url)) !== local || !hostname.includes(":") && !/^\d+\.\d+\.\d+\.\d+$/.test(hostname) && !hostname.split(".").every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) {
-    throw new Error("Недопустимый адрес профиля базы данных.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0430\u0434\u0440\u0435\u0441 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0431\u0430\u0437\u044B \u0434\u0430\u043D\u043D\u044B\u0445.");
   }
   return { engine, name, hostname, port, database, mode, local };
 }
@@ -223,6 +226,7 @@ function parseManifest(value) {
     "desktopPermissions",
     "protocolSchemes",
     "fileExtensions",
+    "fileTypeIcons",
     "httpServerAddresses",
     "localNetworkOrigins",
     "storageBytes",
@@ -273,6 +277,11 @@ function parseManifest(value) {
   }
   const protocolSchemes = registrationNames(value.protocolSchemes, appProtocolScheme, "URI schemes");
   const fileExtensions = registrationNames(value.fileExtensions, appFileExtension, "file extensions");
+  let fileTypeIcons;
+  if (value.fileTypeIcons !== void 0) {
+    if (!record(value.fileTypeIcons) || !Object.keys(value.fileTypeIcons).length || !fileExtensions || !keys(value.fileTypeIcons, fileExtensions) || Object.values(value.fileTypeIcons).some((icon) => typeof icon !== "string" || !validPackagePath(icon) || isBackendPath(icon) || !icon.endsWith(".png"))) throw new Error("Invalid file type icons");
+    fileTypeIcons = value.fileTypeIcons;
+  }
   const storageBytes = value.storageBytes;
   if (storageBytes !== void 0 && !validStorageIncrease(storageBytes)) throw new Error("Invalid private storage quota");
   if (value.filesystemRead !== void 0 && value.filesystemRead !== true) throw new Error("Invalid filesystem read declaration");
@@ -333,6 +342,7 @@ function parseManifest(value) {
     ...desktop ? { desktopPermissions: desktop } : {},
     ...protocolSchemes ? { protocolSchemes } : {},
     ...fileExtensions ? { fileExtensions } : {},
+    ...fileTypeIcons ? { fileTypeIcons } : {},
     ...addresses ? { httpServerAddresses: addresses } : {},
     ...origins ? { localNetworkOrigins: origins } : {},
     ...storageBytes ? { storageBytes } : {},
@@ -359,6 +369,7 @@ var MAX_APP_PACKAGE_BYTES = 32 * 1024 * 1024;
 var expandedLimit = 64 * 1024 * 1024;
 var expand = promisify(gunzip);
 var MAX_APP_FILE_BYTES = 16 * 1024 * 1024;
+var MAX_APP_ICON_BYTES = 512 * 1024;
 
 // electron/catalogSchema.ts
 var hash = /^[a-f0-9]{64}$/;
@@ -369,32 +380,32 @@ var imagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\
 var detailsPath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.json$/i;
 var fullCommit = /^[a-f0-9]{40}$/;
 var maxImageBytes = 512 * 1024;
-var MAX_CATALOG_SCHEMA = 6;
+var MAX_CATALOG_SCHEMA = 7;
 var CatalogVersionError = class extends Error {
   constructor() {
-    super("Формат каталога новее. Обновите Snap Core.");
+    super("\u0424\u043E\u0440\u043C\u0430\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u043D\u043E\u0432\u0435\u0435. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 Snap Core.");
   }
 };
 function object(value, fields, optional = []) {
   if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype || !fields.every((field) => Object.hasOwn(value, field)) || !Object.keys(value).every((field) => fields.includes(field) || optional.includes(field))) {
-    throw new Error("Недопустимый формат каталога.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   }
   return value;
 }
 function text(value, max) {
   if (typeof value !== "string" || value.length > max || !value.trim()) {
-    throw new Error("Недопустимое текстовое поле каталога.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0435 \u0442\u0435\u043A\u0441\u0442\u043E\u0432\u043E\u0435 \u043F\u043E\u043B\u0435 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   }
   return value;
 }
 function matches(value, pattern) {
-  if (typeof value !== "string" || !pattern.test(value)) throw new Error("Недопустимое поле каталога.");
+  if (typeof value !== "string" || !pattern.test(value)) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0435 \u043F\u043E\u043B\u0435 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   return value;
 }
 function httpsURL(value) {
   const url = new URL(value);
   if (url.protocol !== "https:" || url.port || url.username || url.password || url.hash || !url.hostname.includes(".") || url.hostname.endsWith(".") || url.hostname.startsWith("[")) {
-    throw new Error("Источник должен иметь обычный HTTPS-адрес.");
+    throw new Error("\u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u0434\u043E\u043B\u0436\u0435\u043D \u0438\u043C\u0435\u0442\u044C \u043E\u0431\u044B\u0447\u043D\u044B\u0439 HTTPS-\u0430\u0434\u0440\u0435\u0441.");
   }
   return url;
 }
@@ -424,7 +435,7 @@ function parseSource(value) {
     const asset = matches(row2.asset, packagePath);
     const tag = matches(row2.tag, versionTag);
     if (asset.includes("/") || tag.split("/").some((part) => !part || part === "." || part === "..")) {
-      throw new Error("Недопустимый адрес релиза.");
+      throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0430\u0434\u0440\u0435\u0441 \u0440\u0435\u043B\u0438\u0437\u0430.");
     }
     return {
       kind,
@@ -433,7 +444,7 @@ function parseSource(value) {
       asset
     };
   }
-  if (kind !== "external") throw new Error("Неизвестный источник пакета.");
+  if (kind !== "external") throw new Error("\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0439 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u043F\u0430\u043A\u0435\u0442\u0430.");
   const row = object(value, [
     "kind",
     "url"
@@ -452,7 +463,7 @@ function parseFile(value, pattern, min, max) {
     "bytes"
   ]);
   if (typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes < min || row.bytes > max) {
-    throw new Error("Недопустимый размер файла каталога.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   }
   return {
     repository: matches(row.repository, repository),
@@ -499,20 +510,21 @@ function parseCatalogEntry(value, schema = MAX_CATALOG_SCHEMA) {
     entry: "index.html"
   });
   if (row.runtime !== "sandbox" && (schema < 6 || row.runtime !== "hybrid") || typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes <= 0 || row.bytes > MAX_APP_PACKAGE_BYTES || !Array.isArray(row.tags) || row.tags.length > 12) {
-    throw new Error("Недопустимая запись каталога.");
+    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   }
   const tags = row.tags.map((tag) => text(tag, 32));
-  if (new Set(tags).size !== tags.length) throw new Error("Повторяющийся тег.");
+  if (new Set(tags).size !== tags.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0442\u0435\u0433.");
   const capabilities = parseAppCapabilities(row.capabilities);
-  if (schema < 3 && capabilities.includes("internet")) throw new Error("Разрешение на интернет требует каталога версии 3.");
-  if (schema < 4 && capabilities.includes("background")) throw new Error("Фоновые службы требуют каталога версии 4.");
+  if (schema < 3 && capabilities.includes("internet")) throw new Error("\u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u043D\u0430 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 3.");
+  if (schema < 4 && capabilities.includes("background")) throw new Error("\u0424\u043E\u043D\u043E\u0432\u044B\u0435 \u0441\u043B\u0443\u0436\u0431\u044B \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 4.");
   const installManifest = row.installManifest === void 0 ? void 0 : parseManifest(row.installManifest);
-  if (schema < 6 && installManifest?.rateRequests) throw new Error("Запросы лимитов требуют каталога версии 6.");
+  if (schema < 6 && installManifest?.rateRequests) throw new Error("\u0417\u0430\u043F\u0440\u043E\u0441\u044B \u043B\u0438\u043C\u0438\u0442\u043E\u0432 \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 6.");
+  if (schema < 7 && installManifest?.fileTypeIcons) throw new Error("\u0418\u043A\u043E\u043D\u043A\u0438 \u0442\u0438\u043F\u043E\u0432 \u0444\u0430\u0439\u043B\u043E\u0432 \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 7.");
   if (installManifest && Boolean(installManifest.backend) !== (row.runtime === "hybrid")) {
-    throw new Error("Тип приложения не совпадает с манифестом установки.");
+    throw new Error("\u0422\u0438\u043F \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0435\u0442 \u0441 \u043C\u0430\u043D\u0438\u0444\u0435\u0441\u0442\u043E\u043C \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438.");
   }
   if (installManifest && (installManifest.id !== id || installManifest.name !== name || installManifest.version !== version || installManifest.coreApi.min !== coreApi.min || installManifest.coreApi.max !== coreApi.max || installManifest.capabilities.length !== capabilities.length || installManifest.capabilities.some((capability) => !capabilities.includes(capability)))) {
-    throw new Error("Манифест установки не совпадает с записью каталога.");
+    throw new Error("\u041C\u0430\u043D\u0438\u0444\u0435\u0441\u0442 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438 \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0435\u0442 \u0441 \u0437\u0430\u043F\u0438\u0441\u044C\u044E \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   }
   return {
     id,
@@ -546,9 +558,9 @@ function parseCatalog(value) {
     "sequence",
     "entries"
   ]);
-  if (typeof schema !== "number" || !Number.isInteger(schema) || schema < 1 || schema > MAX_CATALOG_SCHEMA || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("Неподдерживаемый каталог.");
+  if (typeof schema !== "number" || !Number.isInteger(schema) || schema < 1 || schema > MAX_CATALOG_SCHEMA || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("\u041D\u0435\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043C\u044B\u0439 \u043A\u0430\u0442\u0430\u043B\u043E\u0433.");
   const parsed = entries.map((entry) => parseCatalogEntry(entry, schema));
-  if (new Set(parsed.map((item) => item.id)).size !== parsed.length) throw new Error("Повторяющийся идентификатор приложения.");
+  if (new Set(parsed.map((item) => item.id)).size !== parsed.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F.");
   return {
     schema,
     sequence,
@@ -695,7 +707,7 @@ function snapshotEntries(commit) {
   return files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
 }
 function signedSnapshot(entries, sequence, privateKey) {
-  const schema = entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
+  const schema = entries.some((entry) => entry.installManifest?.fileTypeIcons) ? 7 : entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
   const index = {
     schema,
     sequence,
