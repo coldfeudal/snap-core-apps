@@ -193,6 +193,25 @@ test("pack, submit and index LAN-only and required SSR manifests", async () => {
     assert.equal(iconsPayload.subarray(0, 8).toString(), "SNAPCAT7");
     const iconsIndex = JSON.parse(gunzipSync(iconsPayload.subarray(8)));
     assert.deepEqual(iconsIndex.entries.map((entry) => entry.installManifest), [icons]);
+
+    const sqliteLimits = { total: 14_000_000, databases: { default: 8_000_000, archive: null } };
+    const sqlite = { ...icons, version: "1.3.0", sqliteLimits };
+    const sqlitePackage = join(root, "sqlite.snapp");
+    const sqliteUpdate = join(root, "sqlite-update");
+    await writeFile(manifestFile, JSON.stringify(sqlite));
+    command("pack-app.mjs", ["build", app, key, sqlitePackage]);
+    assert.equal(command("publish-app.mjs", ["prepare", sqlitePackage, key, listing, sqliteUpdate]), record);
+    await cp(join(sqliteUpdate, record), join(root, record));
+    git("add", "--", record);
+    git("commit", "--quiet", "-m", "Submit signed SQLite limit requests");
+    const sqliteHead = git("rev-parse", "HEAD");
+    runCatalog(["validate", iconsHead, sqliteHead, "example"]);
+    const sqliteOutput = join(root, "sqlite.catalog");
+    runCatalog(["snapshot", sqliteHead, "4", sqliteOutput], signingKey);
+    const sqlitePayload = (await readFile(sqliteOutput)).subarray(64);
+    assert.equal(sqlitePayload.subarray(0, 8).toString(), "SNAPCAT8");
+    const sqliteIndex = JSON.parse(gunzipSync(sqlitePayload.subarray(8)));
+    assert.deepEqual(sqliteIndex.entries.map((entry) => entry.installManifest), [sqlite]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

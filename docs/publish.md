@@ -261,6 +261,14 @@ path. PNGs are limited to 512 KiB and 1024 × 1024 pixels. Core applies the icon
 when the app requests and receives the matching Windows association. A catalog
 containing this field uses schema 7.
 
+An app can suggest local SQLite quotas in `sqliteLimits`, with a shared
+`total` and an optional `databases` map keyed by the SDK database name.
+Use byte counts between 4,096 and 128,000,000. A `null` value for a named
+database asks to remove its individual limit. Users decide at installation
+and can change the quotas later. SQLite files still share the private storage
+budget with the app's record data. Catalog entries using this field need a
+Core version that supports schema 8.
+
 `snapp release prepare` copies the verified package manifest into the
 publisher-signed record as `installManifest`. Snap Core can then show the
 package's permission requests before downloading it. The catalog binds the

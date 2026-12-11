@@ -103,6 +103,29 @@ var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
 var MAX_HTTP_CHUNK_BYTES = 64 * 1024;
 var MAX_HTTP_BATCH_BYTES = 512 * 1024;
 var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
+var DEFAULT_SQLITE_DATABASE_BYTES = 16 * 1024 * 1024;
+var SQLITE_PAGE_BYTES = 4096;
+var MAX_SQLITE_DATABASES = 32;
+function validSqliteLimit(bytes) {
+  return typeof bytes === "number" && Number.isSafeInteger(bytes) && bytes >= SQLITE_PAGE_BYTES && bytes <= MAX_APP_STORAGE_BYTES;
+}
+function parseAppSqliteLimits(value) {
+  if (!record(value) || !keys(value, ["total", "databases"]) || !Object.keys(value).length) {
+    throw new Error("Invalid SQLite limits");
+  }
+  const { total, databases } = value;
+  if (total !== void 0 && !validSqliteLimit(total)) throw new Error("Invalid SQLite total limit");
+  if (databases !== void 0 && (!record(databases) || !Object.keys(databases).length || Object.keys(databases).length > MAX_SQLITE_DATABASES || Object.entries(databases).some(([name, bytes]) => !validAppSqlDatabaseName(name) || bytes !== null && !validSqliteLimit(bytes)))) {
+    throw new Error("Invalid SQLite database limits");
+  }
+  return {
+    ...total !== void 0 ? { total } : {},
+    ...databases ? { databases } : {}
+  };
+}
+function validAppSqlDatabaseName(value) {
+  return typeof value === "string" && /^[a-z][a-z0-9_-]{0,62}$/.test(value);
+}
 var desktopPermissions = ["tray", "awake"];
 var databaseEngines = {
   postgres: { label: "PostgreSQL", port: 5432 },
@@ -223,6 +246,7 @@ function parseManifest(value) {
     "httpServerAddresses",
     "localNetworkOrigins",
     "storageBytes",
+    "sqliteLimits",
     "filesystemRead",
     "databaseRequests",
     "rateRequests",
@@ -275,6 +299,7 @@ function parseManifest(value) {
     if (!record(value.fileTypeIcons) || !Object.keys(value.fileTypeIcons).length || !fileExtensions || !keys(value.fileTypeIcons, fileExtensions) || Object.values(value.fileTypeIcons).some((icon) => typeof icon !== "string" || !validPackagePath(icon) || isBackendPath(icon) || !icon.endsWith(".png"))) throw new Error("Invalid file type icons");
     fileTypeIcons = value.fileTypeIcons;
   }
+  const sqliteLimits = value.sqliteLimits === void 0 ? void 0 : parseAppSqliteLimits(value.sqliteLimits);
   const storageBytes = value.storageBytes;
   if (storageBytes !== void 0 && !validStorageIncrease(storageBytes)) throw new Error("Invalid private storage quota");
   if (value.filesystemRead !== void 0 && value.filesystemRead !== true) throw new Error("Invalid filesystem read declaration");
@@ -339,6 +364,7 @@ function parseManifest(value) {
     ...addresses ? { httpServerAddresses: addresses } : {},
     ...origins ? { localNetworkOrigins: origins } : {},
     ...storageBytes ? { storageBytes } : {},
+    ...sqliteLimits ? { sqliteLimits } : {},
     ...value.filesystemRead ? { filesystemRead: true } : {},
     ...databases ? { databaseRequests: databases } : {},
     ...rateRequests ? { rateRequests } : {},

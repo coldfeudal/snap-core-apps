@@ -110,6 +110,29 @@ var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
 var MAX_HTTP_CHUNK_BYTES = 64 * 1024;
 var MAX_HTTP_BATCH_BYTES = 512 * 1024;
 var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
+var DEFAULT_SQLITE_DATABASE_BYTES = 16 * 1024 * 1024;
+var SQLITE_PAGE_BYTES = 4096;
+var MAX_SQLITE_DATABASES = 32;
+function validSqliteLimit(bytes) {
+  return typeof bytes === "number" && Number.isSafeInteger(bytes) && bytes >= SQLITE_PAGE_BYTES && bytes <= MAX_APP_STORAGE_BYTES;
+}
+function parseAppSqliteLimits(value) {
+  if (!record(value) || !keys(value, ["total", "databases"]) || !Object.keys(value).length) {
+    throw new Error("Invalid SQLite limits");
+  }
+  const { total, databases } = value;
+  if (total !== void 0 && !validSqliteLimit(total)) throw new Error("Invalid SQLite total limit");
+  if (databases !== void 0 && (!record(databases) || !Object.keys(databases).length || Object.keys(databases).length > MAX_SQLITE_DATABASES || Object.entries(databases).some(([name, bytes]) => !validAppSqlDatabaseName(name) || bytes !== null && !validSqliteLimit(bytes)))) {
+    throw new Error("Invalid SQLite database limits");
+  }
+  return {
+    ...total !== void 0 ? { total } : {},
+    ...databases ? { databases } : {}
+  };
+}
+function validAppSqlDatabaseName(value) {
+  return typeof value === "string" && /^[a-z][a-z0-9_-]{0,62}$/.test(value);
+}
 var desktopPermissions = ["tray", "awake"];
 var databaseEngines = {
   postgres: { label: "PostgreSQL", port: 5432 },
@@ -230,6 +253,7 @@ function parseManifest(value) {
     "httpServerAddresses",
     "localNetworkOrigins",
     "storageBytes",
+    "sqliteLimits",
     "filesystemRead",
     "databaseRequests",
     "rateRequests",
@@ -282,6 +306,7 @@ function parseManifest(value) {
     if (!record(value.fileTypeIcons) || !Object.keys(value.fileTypeIcons).length || !fileExtensions || !keys(value.fileTypeIcons, fileExtensions) || Object.values(value.fileTypeIcons).some((icon) => typeof icon !== "string" || !validPackagePath(icon) || isBackendPath(icon) || !icon.endsWith(".png"))) throw new Error("Invalid file type icons");
     fileTypeIcons = value.fileTypeIcons;
   }
+  const sqliteLimits = value.sqliteLimits === void 0 ? void 0 : parseAppSqliteLimits(value.sqliteLimits);
   const storageBytes = value.storageBytes;
   if (storageBytes !== void 0 && !validStorageIncrease(storageBytes)) throw new Error("Invalid private storage quota");
   if (value.filesystemRead !== void 0 && value.filesystemRead !== true) throw new Error("Invalid filesystem read declaration");
@@ -346,6 +371,7 @@ function parseManifest(value) {
     ...addresses ? { httpServerAddresses: addresses } : {},
     ...origins ? { localNetworkOrigins: origins } : {},
     ...storageBytes ? { storageBytes } : {},
+    ...sqliteLimits ? { sqliteLimits } : {},
     ...value.filesystemRead ? { filesystemRead: true } : {},
     ...databases ? { databaseRequests: databases } : {},
     ...rateRequests ? { rateRequests } : {},
@@ -380,7 +406,7 @@ var imagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\
 var detailsPath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.json$/i;
 var fullCommit = /^[a-f0-9]{40}$/;
 var maxImageBytes = 512 * 1024;
-var MAX_CATALOG_SCHEMA = 7;
+var MAX_CATALOG_SCHEMA = 8;
 var CatalogVersionError = class extends Error {
   constructor() {
     super("\u0424\u043E\u0440\u043C\u0430\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u043D\u043E\u0432\u0435\u0435. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 Snap Core.");
@@ -519,6 +545,7 @@ function parseCatalogEntry(value, schema = MAX_CATALOG_SCHEMA) {
   if (schema < 4 && capabilities.includes("background")) throw new Error("\u0424\u043E\u043D\u043E\u0432\u044B\u0435 \u0441\u043B\u0443\u0436\u0431\u044B \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 4.");
   const installManifest = row.installManifest === void 0 ? void 0 : parseManifest(row.installManifest);
   if (schema < 6 && installManifest?.rateRequests) throw new Error("\u0417\u0430\u043F\u0440\u043E\u0441\u044B \u043B\u0438\u043C\u0438\u0442\u043E\u0432 \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 6.");
+  if (schema < 8 && installManifest?.sqliteLimits) throw new Error("\u041B\u0438\u043C\u0438\u0442\u044B SQLite \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 8.");
   if (schema < 7 && installManifest?.fileTypeIcons) throw new Error("\u0418\u043A\u043E\u043D\u043A\u0438 \u0442\u0438\u043F\u043E\u0432 \u0444\u0430\u0439\u043B\u043E\u0432 \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 7.");
   if (installManifest && Boolean(installManifest.backend) !== (row.runtime === "hybrid")) {
     throw new Error("\u0422\u0438\u043F \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0435\u0442 \u0441 \u043C\u0430\u043D\u0438\u0444\u0435\u0441\u0442\u043E\u043C \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438.");
@@ -707,7 +734,7 @@ function snapshotEntries(commit) {
   return files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
 }
 function signedSnapshot(entries, sequence, privateKey) {
-  const schema = entries.some((entry) => entry.installManifest?.fileTypeIcons) ? 7 : entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
+  const schema = entries.some((entry) => entry.installManifest?.sqliteLimits) ? 8 : entries.some((entry) => entry.installManifest?.fileTypeIcons) ? 7 : entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
   const index = {
     schema,
     sequence,
