@@ -188,9 +188,9 @@ For a regression in the package itself, publish the fix as a higher app version.
 ## Request an SDK capability
 
 Use the permission-scoped SDK for every operation it supports. For an
-unsupported operation, prototype the workflow first. The planned hybrid
-runtime will let you keep that small part in an explicitly approved,
-unrestricted Node backend while the rest of the app uses the SDK.
+unsupported operation, prototype the workflow first. A hybrid app can keep
+that part in an unrestricted Node backend with explicit user approval,
+while the renderer uses the permission-scoped SDK.
 
 Once the complete workflow is working and its requirements are clear, open
 one [capability request](https://github.com/coldfeudal/snap-core-apps/issues/new?template=sdk-capability.yml)
@@ -222,10 +222,10 @@ secrets, private URLs and personal information from logs and repro code.
 1. Host the signed `.snapp` at a pinned GitHub commit, in a GitHub Release
    (a separate binaries repository is fine), or at an HTTPS endpoint using
    the default port. Snap Core asks the user before contacting a publisher site.
-2. Create an entry such as the one below. Get the publisher fingerprint,
-   hash and byte count with `node scripts/pack-app.mjs inspect timer.snapp`. Run
-   `node scripts/catalog.mjs attest entry.json publisher.pem`. Save stdout as
-   UTF-8 at the path printed on stderr.
+2. Prepare the signed entry with
+   `snapp release prepare timer.snapp publisher.pem listing.json .`. The
+   tool reads the signed manifest from the package and sets the runtime from
+   its backend declaration. It prints the entry path to commit.
 3. Fork [coldfeudal/snap-core-apps](https://github.com/coldfeudal/snap-core-apps).
    Create a branch in your fork from the catalog's current `main`, commit only
    that JSON file, and open a PR from your branch to
@@ -240,18 +240,9 @@ secrets, private URLs and personal information from logs and repro code.
 
 ```json
 {
-  "id": "example-timer",
-  "name": "Timer",
-  "version": "1.0.0",
-  "coreApi": {"min": 1, "max": 1},
-  "capabilities": ["notifications"],
   "namespace": "example",
   "description": "A desktop timer",
   "tags": ["timer"],
-  "runtime": "sandbox",
-  "publisher": "<SHA-256 of the DER public key>",
-  "digest": "<SHA-256 of the .snapp file>",
-  "bytes": 4821,
   "source": {"kind": "release", "repository": "example/timer-releases", "tag": "v1.0.0", "asset": "timer.snapp"}
 }
 ```
@@ -259,8 +250,9 @@ secrets, private URLs and personal information from logs and repro code.
 For a pinned source, use
 `{"kind":"commit","repository":"example/timer","commit":"<40-character commit>","path":"dist/timer.snapp"}`.
 For HTTPS, use `{"kind":"external","url":"https://example.com/timer-1.0.0.snapp"}`.
-The listing and package must agree on ID, title, version, publisher,
-compatibility, capabilities, byte count and hash.
+Use `localNetworkOrigins` and local `databaseRequests` in the package manifest
+to request LAN-only access. Public database profiles require the
+`internet` capability. Keep database credentials out of the manifest.
 
 `snapp release prepare` copies the verified package manifest into the
 publisher-signed record as `installManifest`. Snap Core can then show the

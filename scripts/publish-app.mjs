@@ -21,7 +21,8 @@ async function prepare(packageFile, keyFile, listingFile) {
   const listing = JSON.parse(await readFile(listingFile, "utf8"));
   if (!listing || typeof listing !== "object" || Array.isArray(listing)) throw new Error("Expected a listing object.");
   const { id, name, version, coreApi, capabilities } = manifest;
-  const entry = { ...listing, id, name, version, coreApi, capabilities, runtime: "sandbox", publisher, digest, bytes, installManifest: manifest };
+  const runtime = manifest.backend ? "hybrid" : "sandbox";
+  const entry = { ...listing, id, name, version, coreApi, capabilities, runtime, publisher, digest, bytes, installManifest: manifest };
   const temporary = await mkdtemp(resolve(tmpdir(), "snapp-record-"));
   try {
     const input = resolve(temporary, "entry.json");

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createHash, createPublicKey, verify } from "node:crypto";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 
 function command(script, args, expectedError) {
   const { stdout, stderr, status, error } = spawnSync(process.execPath, [
@@ -69,6 +70,105 @@ test("build, inspect and prepare a signed background package listing", async () 
     const metadata = JSON.parse(await readFile(listing, "utf8"));
     await writeFile(listing, JSON.stringify({ ...metadata, namespace: "coldfeudal" }));
     command("snapp.mjs", ["release", "prepare", reservedPackage, key, listing, output], /reserved for its original publisher/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("pack, submit and index LAN-only and required SSR manifests", async () => {
+  const root = await mkdtemp(join(tmpdir(), "snap-lan-manifest-"));
+  const git = (...args) => {
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  try {
+    const app = join(root, "app");
+    const manifestFile = join(app, "snapp.json");
+    const key = join(root, "publisher.pem");
+    const pkg = join(root, "lan.snapp");
+    const listing = join(root, "listing.json");
+    const localDb = {
+      engine: "postgres", name: "local", hostname: "127.0.0.1",
+      port: 5432, database: "demo", mode: "read", local: true,
+    };
+    const manifest = {
+      schemaVersion: 1, id: "example-lan", name: "LAN example", version: "1.0.0",
+      entry: "index.html", coreApi: { min: 1, max: 1 }, capabilities: [],
+      localNetworkOrigins: ["https://[fd00::1]", "http://127.0.0.1:8080"],
+      databaseRequests: [localDb],
+    };
+    await cp(fileURLToPath(new URL("../examples/sdk-example/", import.meta.url)), app, { recursive: true });
+    command("pack-app.mjs", ["keygen", key]);
+    const build = ["build", app, key, pkg];
+    await writeFile(manifestFile, JSON.stringify({
+      ...manifest, databaseRequests: [{ ...localDb, hostname: "db.example.com", local: false }],
+    }));
+    command("pack-app.mjs", build, /Public database profiles require internet capability/);
+    await writeFile(manifestFile, JSON.stringify({ ...manifest, localNetworkOrigins: ["https://example.com"] }));
+    command("pack-app.mjs", build, /Invalid local network origins/);
+    await writeFile(manifestFile, JSON.stringify(manifest));
+    command("pack-app.mjs", build);
+    await writeFile(listing, JSON.stringify({
+      namespace: "example", description: "Local network test", tags: [],
+      source: { kind: "release", repository: "example/binaries", tag: "test", asset: "lan.snapp" },
+    }));
+
+    git("init", "--quiet");
+    git("config", "user.name", "Catalog test");
+    git("config", "user.email", "test@example.invalid");
+    git("commit", "--quiet", "--allow-empty", "-m", "Catalog base");
+    const base = git("rev-parse", "HEAD");
+    const record = command("publish-app.mjs", ["prepare", pkg, key, listing, root]);
+    git("add", "--", record);
+    git("commit", "--quiet", "-m", "Submit signed LAN app");
+    const head = git("rev-parse", "HEAD");
+
+    const catalog = fileURLToPath(new URL("catalog.mjs", import.meta.url));
+    const output = join(root, "snap-core-apps.catalog");
+    const runCatalog = (args, input) => {
+      const result = spawnSync(process.execPath, [catalog, ...args], { cwd: root, input, encoding: "utf8" });
+      if (result.error) throw result.error;
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim();
+    };
+    const validated = JSON.parse(runCatalog(["validate", base, head, "example"]));
+    assert.equal(validated.path, record);
+    assert.deepEqual(JSON.parse(Buffer.from(validated.contents, "base64")).entry.installManifest, manifest);
+
+    const signingKey = await readFile(key);
+    runCatalog(["snapshot", head, "1", output], signingKey);
+    const envelope = await readFile(output);
+    const payload = envelope.subarray(64);
+    assert.ok(verify(null, payload, createPublicKey(signingKey), envelope.subarray(0, 64)));
+    assert.equal(payload.subarray(0, 8).toString(), "SNAPCAT5");
+    const index = JSON.parse(gunzipSync(payload.subarray(8)));
+    assert.deepEqual(index.entries.map((entry) => entry.installManifest), [manifest]);
+
+    const hybrid = {
+      ...manifest, version: "1.1.0", rateRequests: { children: null },
+      backend: { entry: "backend/server.mjs", server: "node-http" },
+    };
+    const updatedPackage = join(root, "hybrid.snapp");
+    const stagedUpdate = join(root, "update");
+    await mkdir(join(app, "backend"));
+    await writeFile(join(app, hybrid.backend.entry), 'export default (_request, response) => response.end("LAN");');
+    await writeFile(manifestFile, JSON.stringify(hybrid));
+    command("pack-app.mjs", ["build", app, key, updatedPackage]);
+    assert.equal(command("publish-app.mjs", ["prepare", updatedPackage, key, listing, stagedUpdate]), record);
+    await cp(join(stagedUpdate, record), join(root, record));
+    git("add", "--", record);
+    git("commit", "--quiet", "-m", "Submit signed required SSR update");
+    const updatedHead = git("rev-parse", "HEAD");
+    const updated = JSON.parse(runCatalog(["validate", head, updatedHead, "example"]));
+    const updatedEntry = JSON.parse(Buffer.from(updated.contents, "base64")).entry;
+    assert.equal(updatedEntry.runtime, "hybrid");
+    assert.deepEqual(updatedEntry.installManifest, hybrid);
+    const newOutput = join(root, "updated.catalog");
+    runCatalog(["snapshot", updatedHead, "2", newOutput], signingKey);
+    const newPayload = (await readFile(newOutput)).subarray(64);
+    assert.equal(newPayload.subarray(0, 8).toString(), "SNAPCAT6");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

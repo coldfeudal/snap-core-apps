@@ -66,29 +66,43 @@ var registeredUriSchemes = new Set(`
 
 // electron/appRegistrationNames.ts
 var schemePattern = /^[a-z][a-z0-9+.-]{1,39}$/;
-var internalSchemes = new Set(["chrome-devtools", "devtools", "electron", "search", "search-ms", "shell", "snap-app", "snap-core", "snapp"]);
+var internalSchemes = /* @__PURE__ */ new Set(["chrome-devtools", "devtools", "electron", "search", "search-ms", "shell", "snap-app", "snap-core", "snapp"]);
 var reservedExtensions = new Set("bat cab cmd com cpl dll exe hta inf ins isp js jse lnk msc msi msp ocx pif ps1 psm1 reg scr sct snap snapp sys url vb vbe vbs wsc wsf wsh".split(" "));
 function validProtocolSchemeName(value) {
   return typeof value === "string" && value.length <= 40 && schemePattern.exec(value)?.[0] === value;
 }
 function appProtocolScheme(scheme) {
-  if (!validProtocolSchemeName(scheme) || registeredUriSchemes.has(scheme) || internalSchemes.has(scheme) || scheme.startsWith("ms-") || scheme.startsWith("windows.") || scheme.startsWith("chrome-"))
-    return;
+  if (!validProtocolSchemeName(scheme) || registeredUriSchemes.has(scheme) || internalSchemes.has(scheme) || scheme.startsWith("ms-") || scheme.startsWith("windows.") || scheme.startsWith("chrome-")) return void 0;
   return scheme;
 }
 function validFileExtension(value) {
   return typeof value === "string" && /^\.[a-z][a-z0-9-]{1,39}$/.exec(value)?.[0] === value;
 }
 function appFileExtension(value) {
-  return validFileExtension(value) && !reservedExtensions.has(value.slice(1)) ? value : undefined;
+  return validFileExtension(value) && !reservedExtensions.has(value.slice(1)) ? value : void 0;
+}
+
+// electron/appRateContract.ts
+var appRateScopes = ["notifications", "focused", "unfocused", "children"];
+var maxRateCount = 100;
+var maxRateSeconds = 3600;
+function isAppRateScope(value) {
+  return appRateScopes.some((scope) => scope === value);
+}
+function parseAppRate(value) {
+  if (value === null) return null;
+  if (typeof value !== "object" || !value || !("count" in value) || !("seconds" in value) || Object.keys(value).length !== 2 || typeof value.count !== "number" || !Number.isInteger(value.count) || value.count < 1 || value.count > maxRateCount || typeof value.seconds !== "number" || !Number.isInteger(value.seconds) || value.seconds < 1 || value.seconds > maxRateSeconds) {
+    throw new Error("Укажите частоту от 1 до 100 событий и интервал от 1 до 3600 секунд.");
+  }
+  return { count: value.count, seconds: value.seconds };
 }
 
 // electron/appContract.ts
 var MAX_FILE_EXPORT_BYTES = 64 * 1024;
 var MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
 var MAX_APP_DATA_BYTES = 1024 * 1024;
-var DEFAULT_APP_STORAGE_BYTES = 5000000;
-var MAX_APP_STORAGE_BYTES = 128000000;
+var DEFAULT_APP_STORAGE_BYTES = 5e6;
+var MAX_APP_STORAGE_BYTES = 128e6;
 function validStorageIncrease(bytes) {
   return typeof bytes === "number" && Number.isSafeInteger(bytes) && bytes > DEFAULT_APP_STORAGE_BYTES && bytes <= MAX_APP_STORAGE_BYTES;
 }
@@ -106,42 +120,38 @@ function isDatabaseEngine(value) {
   return typeof value === "string" && Object.hasOwn(databaseEngines, value);
 }
 function validDatabaseName(engine, value) {
-  return typeof value === "string" && value.length > 0 && value.length <= 63 && !value.includes("\x00") && new TextEncoder().encode(value).length <= 63 && (engine !== "mongodb" || !/[\s.$/"<>:|?*\\]/.test(value));
+  return typeof value === "string" && value.length > 0 && value.length <= 63 && !value.includes("\0") && new TextEncoder().encode(value).length <= 63 && (engine !== "mongodb" || !/[\s.$/"<>:|?*\\]/.test(value));
 }
 function isDesktopPermission(value) {
   return desktopPermissions.some((permission) => permission === value);
 }
 function localNetworkAddress(url) {
   const host = url.hostname;
-  if (host === "localhost")
-    return "127.0.0.1";
+  if (host === "localhost") return "127.0.0.1";
   if (host.startsWith("[")) {
-    return host === "[::1]" || /^\[f[cd][0-9a-f]{2}:/.test(host) ? host.slice(1, -1) : undefined;
+    return host === "[::1]" || /^\[f[cd][0-9a-f]{2}:/.test(host) ? host.slice(1, -1) : void 0;
   }
-  if (!/^\d+\.\d+\.\d+\.\d+$/.test(host))
-    return;
-  const [first, second] = host.split(".").map(Number);
-  if (first === 10 || first === 127 || first === 172 && second >= 16 && second <= 31 || first === 192 && second === 168) {
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(host)) return void 0;
+  const [first2, second2] = host.split(".").map(Number);
+  if (first2 === 10 || first2 === 127 || first2 === 172 && second2 >= 16 && second2 <= 31 || first2 === 192 && second2 === 168) {
     return host;
   }
-  return;
+  return void 0;
 }
 function localNetworkOrigin(input) {
-  if (typeof input !== "string" || input.length > 2048)
-    return;
+  if (typeof input !== "string" || input.length > 2048) return void 0;
   try {
     const url = new URL(input.trim());
     if ((url.protocol === "http:" || url.protocol === "https:") && localNetworkAddress(url) && !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash && url.port !== "0") {
       return url.origin;
     }
   } catch {
-    return;
+    return void 0;
   }
-  return;
+  return void 0;
 }
 function canonicalHttpAddress(address) {
-  if (typeof address !== "string" || !/^[a-fA-F0-9:.]{1,45}$/.test(address))
-    return false;
+  if (typeof address !== "string" || !/^[a-fA-F0-9:.]{1,45}$/.test(address)) return false;
   try {
     const ipv6 = address.includes(":");
     const host = new URL(ipv6 ? `http://[${address}]/` : `http://${address}/`).hostname;
@@ -160,9 +170,11 @@ function validAppCapability(value) {
   return appCapabilities.some((capability) => capability === value);
 }
 function parseAppCapabilities(capabilities) {
-  if (!Array.isArray(capabilities) || capabilities.length > appCapabilities.length || new Set(capabilities).size !== capabilities.length || !capabilities.every(validAppCapability))
-    throw new Error("Unsupported capability");
+  if (!Array.isArray(capabilities) || capabilities.length > appCapabilities.length || new Set(capabilities).size !== capabilities.length || !capabilities.every(validAppCapability)) throw new Error("Unsupported capability");
   return capabilities;
+}
+function isBackendPath(filename) {
+  return filename.toLowerCase().split("/")[0] === "backend";
 }
 function record(value) {
   return typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
@@ -179,11 +191,11 @@ function validAppId(id) {
 function validAppVersion(version) {
   return typeof version === "string" && version.length <= 32 && /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version);
 }
-class UnsupportedAppManifestError extends Error {
+var UnsupportedAppManifestError = class extends Error {
   constructor() {
     super("Схема манифеста пакета не поддерживается этой версией Snap Core.");
   }
-}
+};
 function parseAppDatabaseRequest(value) {
   if (!record(value) || !keys(value, ["engine", "name", "hostname", "port", "database", "mode", "local"])) {
     throw new Error("Недопустимый запрос профиля базы данных.");
@@ -216,9 +228,10 @@ function parseManifest(value) {
     "storageBytes",
     "filesystemRead",
     "databaseRequests",
+    "rateRequests",
+    "backend",
     "background"
-  ]) || value.schemaVersion !== 1)
-    throw new UnsupportedAppManifestError;
+  ]) || value.schemaVersion !== 1) throw new UnsupportedAppManifestError();
   const {
     id,
     name,
@@ -228,63 +241,82 @@ function parseManifest(value) {
     requiredCapabilities,
     background
   } = value;
-  if (!validAppId(id))
-    throw new Error("Invalid app ID");
-  if (!boundedText(name, 80) || !validAppVersion(version))
-    throw new Error("Invalid app name or version");
-  if (typeof entry !== "string" || entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(entry))
-    throw new Error("Invalid app entry");
+  if (!validAppId(id)) throw new Error("Invalid app ID");
+  if (!boundedText(name, 80) || !validAppVersion(version)) throw new Error("Invalid app name or version");
+  if (typeof entry !== "string" || entry.length > 240 || isBackendPath(entry) || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(entry)) throw new Error("Invalid app entry");
   if (!record(coreApi) || !keys(coreApi, [
     "min",
     "max"
-  ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min)
-    throw new Error("Invalid core API range");
+  ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
   const capabilities = parseAppCapabilities(value.capabilities);
+  let rateRequests;
+  if (value.rateRequests !== void 0) {
+    const requested = value.rateRequests;
+    if (!record(requested) || !Object.keys(requested).length || !Object.keys(requested).every(isAppRateScope)) {
+      throw new Error("Invalid rate limit requests");
+    }
+    rateRequests = {};
+    for (const scope of appRateScopes) {
+      if (!Object.hasOwn(requested, scope)) continue;
+      if (scope === "notifications" && !capabilities.includes("notifications") || (scope === "focused" || scope === "unfocused") && !capabilities.includes("alerts")) {
+        throw new Error("Rate limit request needs its capability");
+      }
+      rateRequests[scope] = parseAppRate(requested[scope]);
+    }
+  }
   const desktop = value.desktopPermissions;
-  if (desktop !== undefined && (!Array.isArray(desktop) || !desktop.length || desktop.length > desktopPermissions.length || desktop.some((permission) => !isDesktopPermission(permission)) || new Set(desktop).size !== desktop.length))
-    throw new Error("Invalid desktop permissions");
+  if (desktop !== void 0 && (!Array.isArray(desktop) || !desktop.length || desktop.length > desktopPermissions.length || desktop.some((permission) => !isDesktopPermission(permission)) || new Set(desktop).size !== desktop.length)) throw new Error("Invalid desktop permissions");
   function registrationNames(input, resolve, field) {
-    if (input === undefined)
-      return;
-    if (!Array.isArray(input) || !input.length || input.length > 4 || new Set(input).size !== input.length || input.some((value) => resolve(value) === undefined))
-      throw new Error("Invalid " + field);
+    if (input === void 0) return void 0;
+    if (!Array.isArray(input) || !input.length || input.length > 4 || new Set(input).size !== input.length || input.some((value2) => resolve(value2) === void 0)) throw new Error("Invalid " + field);
     return input;
   }
   const protocolSchemes = registrationNames(value.protocolSchemes, appProtocolScheme, "URI schemes");
   const fileExtensions = registrationNames(value.fileExtensions, appFileExtension, "file extensions");
   const storageBytes = value.storageBytes;
-  if (storageBytes !== undefined && !validStorageIncrease(storageBytes))
-    throw new Error("Invalid private storage quota");
-  if (value.filesystemRead !== undefined && value.filesystemRead !== true)
-    throw new Error("Invalid filesystem read declaration");
+  if (storageBytes !== void 0 && !validStorageIncrease(storageBytes)) throw new Error("Invalid private storage quota");
+  if (value.filesystemRead !== void 0 && value.filesystemRead !== true) throw new Error("Invalid filesystem read declaration");
   const databaseRequests = value.databaseRequests;
   let databases;
-  if (databaseRequests !== undefined) {
-    if (!capabilities.includes("internet") || !Array.isArray(databaseRequests) || !databaseRequests.length || databaseRequests.length > 8) {
+  if (databaseRequests !== void 0) {
+    if (!Array.isArray(databaseRequests) || !databaseRequests.length || databaseRequests.length > 8) {
       throw new Error("Invalid database profile requests");
     }
     databases = Array.from(databaseRequests, parseAppDatabaseRequest);
-    if (new Set(databases.map(({ name }) => name)).size !== databases.length) {
+    if (!capabilities.includes("internet") && databases.some((request) => !request.local)) {
+      throw new Error("Public database profiles require internet capability");
+    }
+    if (new Set(databases.map(({ name: name2 }) => name2)).size !== databases.length) {
       throw new Error("Duplicate database profile requests");
     }
   }
   const addresses = value.httpServerAddresses;
-  if (addresses !== undefined && (!Array.isArray(addresses) || addresses.length < 1 || addresses.length > 16 || new Set(addresses).size !== addresses.length || addresses.some((address) => !canonicalHttpAddress(address)))) {
+  if (addresses !== void 0 && (!Array.isArray(addresses) || addresses.length < 1 || addresses.length > 16 || new Set(addresses).size !== addresses.length || addresses.some((address) => !canonicalHttpAddress(address)))) {
     throw new Error("Invalid HTTP server addresses");
   }
   const origins = value.localNetworkOrigins;
-  if (origins !== undefined && (!capabilities.includes("internet") || !Array.isArray(origins) || origins.length < 1 || origins.length > 16 || new Set(origins).size !== origins.length || origins.some((origin) => typeof origin !== "string" || localNetworkOrigin(origin) !== origin))) {
+  if (origins !== void 0 && (!Array.isArray(origins) || origins.length < 1 || origins.length > 16 || new Set(origins).size !== origins.length || origins.some((origin) => typeof origin !== "string" || localNetworkOrigin(origin) !== origin))) {
     throw new Error("Invalid local network origins");
   }
   let service;
-  if (background !== undefined) {
-    if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440)
-      throw new Error("Invalid background service");
+  if (background !== void 0) {
+    if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || isBackendPath(background.entry) || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440) throw new Error("Invalid background service");
     service = { entry: background.entry, intervalMinutes: background.intervalMinutes };
   }
-  if (Boolean(service) !== capabilities.includes("background"))
-    throw new Error("Background service and capability must be declared together");
-  if (requiredCapabilities !== undefined && (!Array.isArray(requiredCapabilities) || requiredCapabilities.length)) {
+  if (Boolean(service) !== capabilities.includes("background")) throw new Error("Background service and capability must be declared together");
+  let node;
+  if (value.backend !== void 0) {
+    const backend = value.backend;
+    if (!record(backend) || !keys(backend, ["entry", "rendererOnly", "server"]) || typeof backend.entry !== "string" || backend.entry.length > 240 || !/^backend\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.[cm]js$/.test(backend.entry) || backend.rendererOnly !== void 0 && backend.rendererOnly !== true || backend.server !== void 0 && backend.server !== "node-http") {
+      throw new Error("Invalid Node backend declaration");
+    }
+    node = {
+      entry: backend.entry,
+      ...backend.rendererOnly ? { rendererOnly: true } : {},
+      ...backend.server ? { server: backend.server } : {}
+    };
+  }
+  if (requiredCapabilities !== void 0 && (!Array.isArray(requiredCapabilities) || requiredCapabilities.length)) {
     throw new Error("This core API has no mandatory capabilities");
   }
   return {
@@ -306,6 +338,8 @@ function parseManifest(value) {
     ...storageBytes ? { storageBytes } : {},
     ...value.filesystemRead ? { filesystemRead: true } : {},
     ...databases ? { databaseRequests: databases } : {},
+    ...rateRequests ? { rateRequests } : {},
+    ...node ? { backend: node } : {},
     ...service ? { background: service } : {}
   };
 }
@@ -335,12 +369,12 @@ var imagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\
 var detailsPath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.json$/i;
 var fullCommit = /^[a-f0-9]{40}$/;
 var maxImageBytes = 512 * 1024;
-
-class CatalogVersionError extends Error {
+var MAX_CATALOG_SCHEMA = 6;
+var CatalogVersionError = class extends Error {
   constructor() {
     super("Формат каталога новее. Обновите Snap Core.");
   }
-}
+};
 function object(value, fields, optional = []) {
   if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype || !fields.every((field) => Object.hasOwn(value, field)) || !Object.keys(value).every((field) => fields.includes(field) || optional.includes(field))) {
     throw new Error("Недопустимый формат каталога.");
@@ -354,8 +388,7 @@ function text(value, max) {
   return value;
 }
 function matches(value, pattern) {
-  if (typeof value !== "string" || !pattern.test(value))
-    throw new Error("Недопустимое поле каталога.");
+  if (typeof value !== "string" || !pattern.test(value)) throw new Error("Недопустимое поле каталога.");
   return value;
 }
 function httpsURL(value) {
@@ -366,9 +399,9 @@ function httpsURL(value) {
   return url;
 }
 function parseSource(value) {
-  const kind = value && typeof value === "object" && "kind" in value ? value.kind : undefined;
+  const kind = value && typeof value === "object" && "kind" in value ? value.kind : void 0;
   if (kind === "commit") {
-    const row = object(value, [
+    const row2 = object(value, [
       "kind",
       "repository",
       "commit",
@@ -376,32 +409,31 @@ function parseSource(value) {
     ]);
     return {
       kind,
-      repository: matches(row.repository, repository),
-      commit: matches(row.commit, fullCommit),
-      path: matches(row.path, packagePath)
+      repository: matches(row2.repository, repository),
+      commit: matches(row2.commit, fullCommit),
+      path: matches(row2.path, packagePath)
     };
   }
   if (kind === "release") {
-    const row = object(value, [
+    const row2 = object(value, [
       "kind",
       "repository",
       "tag",
       "asset"
     ]);
-    const asset = matches(row.asset, packagePath);
-    const tag = matches(row.tag, versionTag);
+    const asset = matches(row2.asset, packagePath);
+    const tag = matches(row2.tag, versionTag);
     if (asset.includes("/") || tag.split("/").some((part) => !part || part === "." || part === "..")) {
       throw new Error("Недопустимый адрес релиза.");
     }
     return {
       kind,
-      repository: matches(row.repository, repository),
+      repository: matches(row2.repository, repository),
       tag,
       asset
     };
   }
-  if (kind !== "external")
-    throw new Error("Неизвестный источник пакета.");
+  if (kind !== "external") throw new Error("Неизвестный источник пакета.");
   const row = object(value, [
     "kind",
     "url"
@@ -436,7 +468,7 @@ function catalogVersionAfter(version, previous) {
   const difference = parts.findIndex((part, i) => part !== old[i]);
   return difference !== -1 && parts[difference] > old[difference];
 }
-function parseCatalogEntry(value, schema = 5) {
+function parseCatalogEntry(value, schema = MAX_CATALOG_SCHEMA) {
   const row = object(value, [
     "id",
     "name",
@@ -466,18 +498,19 @@ function parseCatalogEntry(value, schema = 5) {
     capabilities: [],
     entry: "index.html"
   });
-  if (row.runtime !== "sandbox" || typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes <= 0 || row.bytes > MAX_APP_PACKAGE_BYTES || !Array.isArray(row.tags) || row.tags.length > 12) {
+  if (row.runtime !== "sandbox" && (schema < 6 || row.runtime !== "hybrid") || typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes <= 0 || row.bytes > MAX_APP_PACKAGE_BYTES || !Array.isArray(row.tags) || row.tags.length > 12) {
     throw new Error("Недопустимая запись каталога.");
   }
   const tags = row.tags.map((tag) => text(tag, 32));
-  if (new Set(tags).size !== tags.length)
-    throw new Error("Повторяющийся тег.");
+  if (new Set(tags).size !== tags.length) throw new Error("Повторяющийся тег.");
   const capabilities = parseAppCapabilities(row.capabilities);
-  if (schema < 3 && capabilities.includes("internet"))
-    throw new Error("Разрешение на интернет требует каталога версии 3.");
-  if (schema < 4 && capabilities.includes("background"))
-    throw new Error("Фоновые службы требуют каталога версии 4.");
-  const installManifest = row.installManifest === undefined ? undefined : parseManifest(row.installManifest);
+  if (schema < 3 && capabilities.includes("internet")) throw new Error("Разрешение на интернет требует каталога версии 3.");
+  if (schema < 4 && capabilities.includes("background")) throw new Error("Фоновые службы требуют каталога версии 4.");
+  const installManifest = row.installManifest === void 0 ? void 0 : parseManifest(row.installManifest);
+  if (schema < 6 && installManifest?.rateRequests) throw new Error("Запросы лимитов требуют каталога версии 6.");
+  if (installManifest && Boolean(installManifest.backend) !== (row.runtime === "hybrid")) {
+    throw new Error("Тип приложения не совпадает с манифестом установки.");
+  }
   if (installManifest && (installManifest.id !== id || installManifest.name !== name || installManifest.version !== version || installManifest.coreApi.min !== coreApi.min || installManifest.coreApi.max !== coreApi.max || installManifest.capabilities.length !== capabilities.length || installManifest.capabilities.some((capability) => !capabilities.includes(capability)))) {
     throw new Error("Манифест установки не совпадает с записью каталога.");
   }
@@ -496,13 +529,13 @@ function parseCatalogEntry(value, schema = 5) {
     bytes: row.bytes,
     source: parseSource(row.source),
     ...installManifest ? { installManifest } : {},
-    ...row.image === undefined ? {} : { image: parseFile(row.image, imagePath, 33, maxImageBytes) },
-    ...row.details === undefined ? {} : { details: parseFile(row.details, detailsPath, 1, 64 * 1024) }
+    ...row.image === void 0 ? {} : { image: parseFile(row.image, imagePath, 33, maxImageBytes) },
+    ...row.details === void 0 ? {} : { details: parseFile(row.details, detailsPath, 1, 64 * 1024) }
   };
 }
 function parseCatalog(value) {
-  if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > 5) {
-    throw new CatalogVersionError;
+  if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > MAX_CATALOG_SCHEMA) {
+    throw new CatalogVersionError();
   }
   const {
     schema,
@@ -513,11 +546,9 @@ function parseCatalog(value) {
     "sequence",
     "entries"
   ]);
-  if (schema !== 1 && schema !== 2 && schema !== 3 && schema !== 4 && schema !== 5 || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4)
-    throw new Error("Неподдерживаемый каталог.");
+  if (typeof schema !== "number" || !Number.isInteger(schema) || schema < 1 || schema > MAX_CATALOG_SCHEMA || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("Неподдерживаемый каталог.");
   const parsed = entries.map((entry) => parseCatalogEntry(entry, schema));
-  if (new Set(parsed.map((item) => item.id)).size !== parsed.length)
-    throw new Error("Повторяющийся идентификатор приложения.");
+  if (new Set(parsed.map((item) => item.id)).size !== parsed.length) throw new Error("Повторяющийся идентификатор приложения.");
   return {
     schema,
     sequence,
@@ -528,8 +559,8 @@ function parseCatalog(value) {
 // scripts/catalog-admin.ts
 var recordLimit = 32 * 1024;
 var catalogLimit = 1e4;
-var domain = "SNAP-CATALOG-PUBLISHER-1\x00";
-var removalDomain = "SNAP-CATALOG-REMOVE-1\x00";
+var domain = "SNAP-CATALOG-PUBLISHER-1\0";
+var removalDomain = "SNAP-CATALOG-REMOVE-1\0";
 var recordPath = /^entries\/[a-f0-9]{2}\/[a-f0-9]{64}\.json$/;
 var revision = /^[a-f0-9]{40}$/;
 var git = (...args) => execFileSync("git", args, {
@@ -548,7 +579,7 @@ function revocationPath(file) {
   return "revocations/" + file.split("/").at(-1);
 }
 function catalogFiles(commit, directory) {
-  return git("ls-tree", "-r", "--name-only", "-z", commit, "--", directory + "/").split("\x00").filter(Boolean);
+  return git("ls-tree", "-r", "--name-only", "-z", commit, "--", directory + "/").split("\0").filter(Boolean);
 }
 function normalize(value) {
   const entry = parseCatalogEntry(value);
@@ -568,26 +599,21 @@ function record2(decoded) {
   const entry = normalize(decoded.entry);
   const keyBytes = Buffer.from(decoded.key, "base64");
   const signature = Buffer.from(decoded.signature, "base64");
-  if (keyBytes.length !== 44 || signature.length !== 64 || keyBytes.toString("base64") !== decoded.key || signature.toString("base64") !== decoded.signature || digest(keyBytes) !== entry.publisher)
-    throw new Error("Invalid publisher proof.");
+  if (keyBytes.length !== 44 || signature.length !== 64 || keyBytes.toString("base64") !== decoded.key || signature.toString("base64") !== decoded.signature || digest(keyBytes) !== entry.publisher) throw new Error("Invalid publisher proof.");
   const key = createPublicKey({
     format: "der",
     type: "spki",
     key: keyBytes
   });
-  if (key.asymmetricKeyType !== "ed25519" || !verify(null, serialized(entry), key, signature))
-    throw new Error("Invalid publisher signature.");
+  if (key.asymmetricKeyType !== "ed25519" || !verify(null, serialized(entry), key, signature)) throw new Error("Invalid publisher signature.");
   return entry;
 }
 function readBlob(commit, file) {
-  if (!revision.test(commit) || !recordPath.test(file))
-    throw new Error("Invalid revision or record path.");
+  if (!revision.test(commit) || !recordPath.test(file)) throw new Error("Invalid revision or record path.");
   const meta = git("ls-tree", commit, "--", file);
-  if (!/^100644 blob [a-f0-9]{40}\t/.test(meta))
-    throw new Error("Catalog record must be an ordinary file.");
+  if (!/^100644 blob [a-f0-9]{40}\t/.test(meta)) throw new Error("Catalog record must be an ordinary file.");
   const ref = `${commit}:${file}`;
-  if (Number(git("cat-file", "-s", ref).trim()) > recordLimit)
-    throw new Error("Catalog record exceeds 32 KiB.");
+  if (Number(git("cat-file", "-s", ref).trim()) > recordLimit) throw new Error("Catalog record exceeds 32 KiB.");
   return execFileSync("git", [
     "cat-file",
     "blob",
@@ -603,15 +629,14 @@ function decode(contents) {
 function readRecord(commit, file) {
   const contents = readBlob(commit, file);
   const entry = record2(decode(contents));
-  if (expectedPath(entry) !== file)
-    throw new Error("Catalog record path does not match its app ID.");
+  if (expectedPath(entry) !== file) throw new Error("Catalog record path does not match its app ID.");
   return {
     entry,
     contents
   };
 }
 function removalPayload(file, contents) {
-  return Buffer.from(removalDomain + file + "\x00" + digest(contents));
+  return Buffer.from(removalDomain + file + "\0" + digest(contents));
 }
 function validateRemoval(file, contents, proof) {
   if (!proof || typeof proof !== "object" || Object.keys(proof).length !== 2 || !("remove" in proof) || proof.remove !== digest(contents) || !("signature" in proof) || typeof proof.signature !== "string") {
@@ -625,10 +650,9 @@ function validateRemoval(file, contents, proof) {
   }
 }
 function validate(base, head, author) {
-  if (!revision.test(base) || !revision.test(head) || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(author))
-    throw new Error("Invalid GitHub PR metadata.");
+  if (!revision.test(base) || !revision.test(head) || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(author)) throw new Error("Invalid GitHub PR metadata.");
   git("merge-base", "--is-ancestor", base, head);
-  const change = git("diff", "--name-status", "--no-renames", base, head, "--").trim().split("\t");
+  const change = git("diff", "--name-status", "--no-renames", base, head, "--").trim().split("	");
   const [
     kind,
     file
@@ -640,18 +664,14 @@ function validate(base, head, author) {
   const next = decode(contents);
   if (kind === "M" && next && typeof next === "object" && "remove" in next) {
     const previous = readRecord(base, file);
-    if (previous.entry.namespace !== author.toLowerCase())
-      throw new Error("Publisher namespace must match the pull request author.");
+    if (previous.entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
     validateRemoval(file, previous.contents, next);
     return { path: file, remove: true };
   }
   const entry = record2(next);
-  if (expectedPath(entry) !== file)
-    throw new Error("Catalog record path does not match its app ID.");
-  if (entry.namespace !== author.toLowerCase())
-    throw new Error("Publisher namespace must match the pull request author.");
-  if (git("ls-tree", base, "--", revocationPath(file)).trim())
-    throw new Error("This app ID has been delisted.");
+  if (expectedPath(entry) !== file) throw new Error("Catalog record path does not match its app ID.");
+  if (entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
+  if (git("ls-tree", base, "--", revocationPath(file)).trim()) throw new Error("This app ID has been delisted.");
   if (kind === "M") {
     const { entry: previous } = readRecord(base, file);
     const { installManifest, ...listing } = entry;
@@ -668,16 +688,14 @@ function validate(base, head, author) {
   };
 }
 function snapshotEntries(commit) {
-  if (!revision.test(commit))
-    throw new Error("Invalid catalog revision.");
+  if (!revision.test(commit)) throw new Error("Invalid catalog revision.");
   const files = catalogFiles(commit, "entries");
-  if (files.length > catalogLimit)
-    throw new Error("Catalog has too many entries.");
+  if (files.length > catalogLimit) throw new Error("Catalog has too many entries.");
   const blocked = new Set(catalogFiles(commit, "revocations"));
   return files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
 }
 function signedSnapshot(entries, sequence, privateKey) {
-  const schema = entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
+  const schema = entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
   const index = {
     schema,
     sequence,
@@ -685,21 +703,18 @@ function signedSnapshot(entries, sequence, privateKey) {
   };
   parseCatalog(index);
   const json = Buffer.from(JSON.stringify(index));
-  if (json.length > 24 * 1024 * 1024)
-    throw new Error("Expanded index exceeds 24 MiB.");
+  if (json.length > 24 * 1024 * 1024) throw new Error("Expanded index exceeds 24 MiB.");
   const payload = Buffer.concat([
     Buffer.from(`SNAPCAT${index.schema}`),
     gzipSync2(json)
   ]);
   const key = createPrivateKey(privateKey);
-  if (key.asymmetricKeyType !== "ed25519")
-    throw new Error("Expected an Ed25519 catalog key.");
+  if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected an Ed25519 catalog key.");
   const envelope = Buffer.concat([
     sign(null, payload, key),
     payload
   ]);
-  if (envelope.length > 5 * 1024 * 1024)
-    throw new Error("Signed index exceeds 5 MiB.");
+  if (envelope.length > 5 * 1024 * 1024) throw new Error("Signed index exceeds 5 MiB.");
   return envelope;
 }
 var [
@@ -710,29 +725,24 @@ var [
   ...extra
 ] = process.argv.slice(2);
 try {
-  if (extra.length)
-    throw new Error("Unexpected catalog arguments.");
+  if (extra.length) throw new Error("Unexpected catalog arguments.");
   if (command === "attest" && first && second && !third) {
     const input = readFileSync(first);
-    if (input.length > recordLimit)
-      throw new Error("Entry exceeds 32 KiB.");
+    if (input.length > recordLimit) throw new Error("Entry exceeds 32 KiB.");
     const entry = normalize(JSON.parse(input.toString("utf8")));
     const key = createPrivateKey(readFileSync(second));
-    if (key.asymmetricKeyType !== "ed25519")
-      throw new Error("Expected the Ed25519 key used for the package.");
+    if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected the Ed25519 key used for the package.");
     const publicKey = createPublicKey(key).export({
       format: "der",
       type: "spki"
     });
-    if (entry.publisher !== digest(publicKey))
-      throw new Error("Publisher fingerprint does not match your key.");
+    if (entry.publisher !== digest(publicKey)) throw new Error("Publisher fingerprint does not match your key.");
     const signed = JSON.stringify({
       entry,
       key: publicKey.toString("base64"),
       signature: sign(null, serialized(entry), key).toString("base64")
     }, null, 2);
-    if (Buffer.byteLength(signed) + 1 > recordLimit)
-      throw new Error("Catalog record exceeds 32 KiB.");
+    if (Buffer.byteLength(signed) + 1 > recordLimit) throw new Error("Catalog record exceeds 32 KiB.");
     console.error(expectedPath(entry));
     console.log(signed);
   } else if (command === "remove" && first && second && third) {
@@ -749,8 +759,7 @@ try {
     const privateKey = readFileSync(0);
     const sequence = Number(second);
     writeFileSync(third, signedSnapshot(entries, sequence, privateKey), { flag: "wx" });
-  } else
-    throw new Error("Usage: attest <entry.json> <publisher.pem> | remove <ref> <entry-path> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
+  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | remove <ref> <entry-path> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Catalog command failed.");
   process.exitCode = 1;
