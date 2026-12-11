@@ -12,17 +12,136 @@ import {
   writeFileSync
 } from "node:fs";
 import { gzipSync as gzipSync2 } from "node:zlib";
+import { isDeepStrictEqual } from "node:util";
+
+// electron/registeredUriSchemes.ts
+var registeredUriSchemes = new Set(`
+    aaa aaas about acap acct acd ace aceap acedp aceep
+    acelp aceup acr adiumxtra adt aet afp afs agtp aim
+    alter amss android appdata apt ar ari ark ars arv
+    at attachment aw barion bb beshare bitcoin bitcoincash bl blob
+    bluetooth bolo brid browserext cabal caip calculator callto canactid cap
+    cast casts chrome chrome-extension cid cm coap coap+tcp coap+ws coaps
+    coaps+tcp coaps+ws com-eventbrite-attendee content content-type creduent crid cstr cttps cvs
+    dab dat data dav dhttp diaspora dict did dilithium3 dis
+    dlna-playcontainer dlna-playsingle dnp dns dntp doi donau dpp drm drop
+    dtmi dtn dvb dvx dweb ed2k eid elsi embedded ens
+    esim ethereum example ez facetime fax feed feedready fido file
+    filesystem finger first-run-pen-experience fish fm ftp fuchsia-pkg gcx gdsi geo
+    gg git gitoid gizmoproject go gopher graph grd gsos gtalk
+    h323 haie ham hcap hcp hs20 http https hxxp hxxps
+    hydrazone hyper i0 iax ibi ibi- icap icon ilstring im
+    imap info interaction iotdisco ipfs ipn ipns ipp ipps iqa
+    irc irc6 ircs iris iris.beep iris.lwz iris.xpc iris.xpcs isostore itms
+    jabber jar jms keyparc lastfm lbry ldap ldaps leaptofrogans lid
+    linkid locus lorawan lpa lvlt magnet mailserver mailto maps market
+    matrix maya mdoc mdoc-openid4vp message microsoft.windows.camera microsoft.windows.camera.multipicker microsoft.windows.camera.picker mid mms
+    modem mongodb moz mqtt mqtts ms-access ms-appinstaller ms-browser-extension ms-calculator ms-clicktocommunicate
+    ms-drive-to ms-enrollment ms-excel ms-eyecontrolspeech ms-gamebarservices ms-gamingoverlay ms-getoffice ms-help ms-infopath ms-inputapp
+    ms-launchremotedesktop ms-lockscreencomponent-config ms-media-stream-id ms-meetnow ms-mixedrealitycapture ms-mobileplans ms-newsandinterests ms-officeapp ms-people ms-personacard
+    ms-powerpoint ms-project ms-publisher ms-recall ms-remotedesktop ms-remotedesktop-launch ms-restoretabcompanion ms-screenclip ms-screensketch ms-search
+    ms-search-repair ms-secondary-screen-controller ms-secondary-screen-setup ms-settings ms-settings-airplanemode ms-settings-bluetooth ms-settings-camera ms-settings-cellular ms-settings-cloudstorage ms-settings-connectabledevices
+    ms-settings-displays-topology ms-settings-emailandaccounts ms-settings-language ms-settings-location ms-settings-lock ms-settings-nfctransactions ms-settings-notifications ms-settings-power ms-settings-privacy ms-settings-proximity
+    ms-settings-screenrotation ms-settings-wifi ms-settings-workplace ms-spd ms-stickers ms-sttoverlay ms-transit-to ms-useractivityset ms-uup ms-virtualtouchpad
+    ms-visio ms-walk-to ms-whiteboard ms-whiteboard-cmd ms-widgetboard ms-widgets ms-word msnim msrp msrps
+    mss mt mtqp mtrust mumble mupdate musik mvn mvrp mvrps
+    myceta news nfs ni nih nntp nostr notes npamp num
+    ocf oid onenote onenote-cmd op opaquelocktoken openid openpgp4fpr opns ord
+    ordmail otpauth p1 pack palm paparazzi payment payto pbcp pkcs11
+    pkg platform pop pres prospero proxy psyc pttp pwid qb
+    query quic-transport redis rediss reload res resource rmi rsync rtmfp
+    rtmp rtsp rtsps rtspu rttp sarif secondlife secret-token seki service
+    session sftp sgn shc shelter shttp sieve simpleledger simplex sip
+    sips skype smb smp sms smtp snews snmp sns soap.beep
+    soap.beeps soldat spacify spiffe spotify ssb ssh sss starknet steam
+    stun stuns submit svn swh swid swidpath tag taler tcxp
+    teamspeak teapot teapots tel teliaeid telnet tftp things thismessage thzp
+    tii tip tn3270 tool tttps turn turns tv udp una
+    unreal upn upt urn ust ut2004 uuaid uuid-in-package v-event vemmi
+    ventrilo ves videotex view-source vnc vscode vscode-insiders vsls w3 wais
+    wasm wasm-js wcr web+ap web+interaction web3 webcal wifi wpid ws
+    wss wtai wyciwyg xcompute xcon xcon-userid xfire xftp xmlrpc.beep xmlrpc.beeps
+    xmpp xrcp xri xudanu ymsgr z39.50 z39.50r z39.50s ztdnaid
+`.trim().split(/\s+/));
+
+// electron/appRegistrationNames.ts
+var schemePattern = /^[a-z][a-z0-9+.-]{1,39}$/;
+var internalSchemes = new Set(["chrome-devtools", "devtools", "electron", "search", "search-ms", "shell", "snap-app", "snap-core", "snapp"]);
+var reservedExtensions = new Set("bat cab cmd com cpl dll exe hta inf ins isp js jse lnk msc msi msp ocx pif ps1 psm1 reg scr sct snap snapp sys url vb vbe vbs wsc wsf wsh".split(" "));
+function validProtocolSchemeName(value) {
+  return typeof value === "string" && value.length <= 40 && schemePattern.exec(value)?.[0] === value;
+}
+function appProtocolScheme(scheme) {
+  if (!validProtocolSchemeName(scheme) || registeredUriSchemes.has(scheme) || internalSchemes.has(scheme) || scheme.startsWith("ms-") || scheme.startsWith("windows.") || scheme.startsWith("chrome-"))
+    return;
+  return scheme;
+}
+function validFileExtension(value) {
+  return typeof value === "string" && /^\.[a-z][a-z0-9-]{1,39}$/.exec(value)?.[0] === value;
+}
+function appFileExtension(value) {
+  return validFileExtension(value) && !reservedExtensions.has(value.slice(1)) ? value : undefined;
+}
 
 // electron/appContract.ts
 var MAX_FILE_EXPORT_BYTES = 64 * 1024;
 var MAX_CLIPBOARD_TEXT_BYTES = 64 * 1024;
 var MAX_APP_DATA_BYTES = 1024 * 1024;
+var DEFAULT_APP_STORAGE_BYTES = 5000000;
+var MAX_APP_STORAGE_BYTES = 128000000;
+function validStorageIncrease(bytes) {
+  return typeof bytes === "number" && Number.isSafeInteger(bytes) && bytes > DEFAULT_APP_STORAGE_BYTES && bytes <= MAX_APP_STORAGE_BYTES;
+}
 var MAX_SOCKET_MESSAGE_BYTES = 64 * 1024;
 var MAX_HTTP_CHUNK_BYTES = 64 * 1024;
 var MAX_HTTP_BATCH_BYTES = 512 * 1024;
 var MAX_SQLITE_VALUE_BYTES = 64 * 1024;
+var desktopPermissions = ["tray", "awake"];
+var databaseEngines = {
+  postgres: { label: "PostgreSQL", port: 5432 },
+  mysql: { label: "MySQL / MariaDB", port: 3306 },
+  mongodb: { label: "MongoDB", port: 27017 }
+};
+function isDatabaseEngine(value) {
+  return typeof value === "string" && Object.hasOwn(databaseEngines, value);
+}
+function validDatabaseName(engine, value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 63 && !value.includes("\x00") && new TextEncoder().encode(value).length <= 63 && (engine !== "mongodb" || !/[\s.$/"<>:|?*\\]/.test(value));
+}
+function isDesktopPermission(value) {
+  return desktopPermissions.some((permission) => permission === value);
+}
+function localNetworkAddress(url) {
+  const host = url.hostname;
+  if (host === "localhost")
+    return "127.0.0.1";
+  if (host.startsWith("[")) {
+    return host === "[::1]" || /^\[f[cd][0-9a-f]{2}:/.test(host) ? host.slice(1, -1) : undefined;
+  }
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(host))
+    return;
+  const [first, second] = host.split(".").map(Number);
+  if (first === 10 || first === 127 || first === 172 && second >= 16 && second <= 31 || first === 192 && second === 168) {
+    return host;
+  }
+  return;
+}
+function localNetworkOrigin(input) {
+  if (typeof input !== "string" || input.length > 2048)
+    return;
+  try {
+    const url = new URL(input.trim());
+    if ((url.protocol === "http:" || url.protocol === "https:") && localNetworkAddress(url) && !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash && url.port !== "0") {
+      return url.origin;
+    }
+  } catch {
+    return;
+  }
+  return;
+}
 function canonicalHttpAddress(address) {
-  if (typeof address !== "string" || !/^[a-fA-F0-9:.]{1,45}$/.test(address)) return false;
+  if (typeof address !== "string" || !/^[a-fA-F0-9:.]{1,45}$/.test(address))
+    return false;
   try {
     const ipv6 = address.includes(":");
     const host = new URL(ipv6 ? `http://[${address}]/` : `http://${address}/`).hostname;
@@ -41,7 +160,8 @@ function validAppCapability(value) {
   return appCapabilities.some((capability) => capability === value);
 }
 function parseAppCapabilities(capabilities) {
-  if (!Array.isArray(capabilities) || capabilities.length > appCapabilities.length || new Set(capabilities).size !== capabilities.length || !capabilities.every(validAppCapability)) throw new Error("Unsupported capability");
+  if (!Array.isArray(capabilities) || capabilities.length > appCapabilities.length || new Set(capabilities).size !== capabilities.length || !capabilities.every(validAppCapability))
+    throw new Error("Unsupported capability");
   return capabilities;
 }
 function record(value) {
@@ -59,11 +179,25 @@ function validAppId(id) {
 function validAppVersion(version) {
   return typeof version === "string" && version.length <= 32 && /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(version);
 }
-var UnsupportedAppManifestError = class extends Error {
+class UnsupportedAppManifestError extends Error {
   constructor() {
-    super("\u0421\u0445\u0435\u043C\u0430 \u043C\u0430\u043D\u0438\u0444\u0435\u0441\u0442\u0430 \u043F\u0430\u043A\u0435\u0442\u0430 \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u044D\u0442\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 Snap Core.");
+    super("Схема манифеста пакета не поддерживается этой версией Snap Core.");
   }
-};
+}
+function parseAppDatabaseRequest(value) {
+  if (!record(value) || !keys(value, ["engine", "name", "hostname", "port", "database", "mode", "local"])) {
+    throw new Error("Недопустимый запрос профиля базы данных.");
+  }
+  const { engine, name, hostname, port, database, mode, local } = value;
+  if (!isDatabaseEngine(engine) || typeof name !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(name) || typeof hostname !== "string" || !/^[a-z0-9.:-]{1,253}$/.test(hostname) || typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535 || !validDatabaseName(engine, database) || mode !== "read" && mode !== "write" || typeof local !== "boolean") {
+    throw new Error("Недопустимый запрос профиля базы данных.");
+  }
+  const url = URL.parse(hostname.includes(":") ? "https://[" + hostname + "]/" : "https://" + hostname + "/");
+  if (!url || url.hostname.replace(/^\[|\]$/g, "") !== hostname || Boolean(localNetworkAddress(url)) !== local || !hostname.includes(":") && !/^\d+\.\d+\.\d+\.\d+$/.test(hostname) && !hostname.split(".").every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) {
+    throw new Error("Недопустимый адрес профиля базы данных.");
+  }
+  return { engine, name, hostname, port, database, mode, local };
+}
 function parseManifest(value) {
   if (!record(value) || !keys(value, [
     "schemaVersion",
@@ -74,9 +208,17 @@ function parseManifest(value) {
     "coreApi",
     "capabilities",
     "requiredCapabilities",
+    "desktopPermissions",
+    "protocolSchemes",
+    "fileExtensions",
     "httpServerAddresses",
+    "localNetworkOrigins",
+    "storageBytes",
+    "filesystemRead",
+    "databaseRequests",
     "background"
-  ]) || value.schemaVersion !== 1) throw new UnsupportedAppManifestError();
+  ]) || value.schemaVersion !== 1)
+    throw new UnsupportedAppManifestError;
   const {
     id,
     name,
@@ -86,25 +228,63 @@ function parseManifest(value) {
     requiredCapabilities,
     background
   } = value;
-  if (!validAppId(id)) throw new Error("Invalid app ID");
-  if (!boundedText(name, 80) || !validAppVersion(version)) throw new Error("Invalid app name or version");
-  if (typeof entry !== "string" || entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(entry)) throw new Error("Invalid app entry");
+  if (!validAppId(id))
+    throw new Error("Invalid app ID");
+  if (!boundedText(name, 80) || !validAppVersion(version))
+    throw new Error("Invalid app name or version");
+  if (typeof entry !== "string" || entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(entry))
+    throw new Error("Invalid app entry");
   if (!record(coreApi) || !keys(coreApi, [
     "min",
     "max"
-  ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
+  ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min)
+    throw new Error("Invalid core API range");
   const capabilities = parseAppCapabilities(value.capabilities);
+  const desktop = value.desktopPermissions;
+  if (desktop !== undefined && (!Array.isArray(desktop) || !desktop.length || desktop.length > desktopPermissions.length || desktop.some((permission) => !isDesktopPermission(permission)) || new Set(desktop).size !== desktop.length))
+    throw new Error("Invalid desktop permissions");
+  function registrationNames(input, resolve, field) {
+    if (input === undefined)
+      return;
+    if (!Array.isArray(input) || !input.length || input.length > 4 || new Set(input).size !== input.length || input.some((value) => resolve(value) === undefined))
+      throw new Error("Invalid " + field);
+    return input;
+  }
+  const protocolSchemes = registrationNames(value.protocolSchemes, appProtocolScheme, "URI schemes");
+  const fileExtensions = registrationNames(value.fileExtensions, appFileExtension, "file extensions");
+  const storageBytes = value.storageBytes;
+  if (storageBytes !== undefined && !validStorageIncrease(storageBytes))
+    throw new Error("Invalid private storage quota");
+  if (value.filesystemRead !== undefined && value.filesystemRead !== true)
+    throw new Error("Invalid filesystem read declaration");
+  const databaseRequests = value.databaseRequests;
+  let databases;
+  if (databaseRequests !== undefined) {
+    if (!capabilities.includes("internet") || !Array.isArray(databaseRequests) || !databaseRequests.length || databaseRequests.length > 8) {
+      throw new Error("Invalid database profile requests");
+    }
+    databases = Array.from(databaseRequests, parseAppDatabaseRequest);
+    if (new Set(databases.map(({ name }) => name)).size !== databases.length) {
+      throw new Error("Duplicate database profile requests");
+    }
+  }
   const addresses = value.httpServerAddresses;
-  if (addresses !== void 0 && (!Array.isArray(addresses) || addresses.length < 1 || addresses.length > 16 || new Set(addresses).size !== addresses.length || addresses.some((address) => !canonicalHttpAddress(address)))) {
+  if (addresses !== undefined && (!Array.isArray(addresses) || addresses.length < 1 || addresses.length > 16 || new Set(addresses).size !== addresses.length || addresses.some((address) => !canonicalHttpAddress(address)))) {
     throw new Error("Invalid HTTP server addresses");
   }
+  const origins = value.localNetworkOrigins;
+  if (origins !== undefined && (!capabilities.includes("internet") || !Array.isArray(origins) || origins.length < 1 || origins.length > 16 || new Set(origins).size !== origins.length || origins.some((origin) => typeof origin !== "string" || localNetworkOrigin(origin) !== origin))) {
+    throw new Error("Invalid local network origins");
+  }
   let service;
-  if (background !== void 0) {
-    if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440) throw new Error("Invalid background service");
+  if (background !== undefined) {
+    if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440)
+      throw new Error("Invalid background service");
     service = { entry: background.entry, intervalMinutes: background.intervalMinutes };
   }
-  if (Boolean(service) !== capabilities.includes("background")) throw new Error("Background service and capability must be declared together");
-  if (requiredCapabilities !== void 0 && (!Array.isArray(requiredCapabilities) || requiredCapabilities.length)) {
+  if (Boolean(service) !== capabilities.includes("background"))
+    throw new Error("Background service and capability must be declared together");
+  if (requiredCapabilities !== undefined && (!Array.isArray(requiredCapabilities) || requiredCapabilities.length)) {
     throw new Error("This core API has no mandatory capabilities");
   }
   return {
@@ -118,7 +298,14 @@ function parseManifest(value) {
       max: coreApi.max
     },
     capabilities,
+    ...desktop ? { desktopPermissions: desktop } : {},
+    ...protocolSchemes ? { protocolSchemes } : {},
+    ...fileExtensions ? { fileExtensions } : {},
     ...addresses ? { httpServerAddresses: addresses } : {},
+    ...origins ? { localNetworkOrigins: origins } : {},
+    ...storageBytes ? { storageBytes } : {},
+    ...value.filesystemRead ? { filesystemRead: true } : {},
+    ...databases ? { databaseRequests: databases } : {},
     ...service ? { background: service } : {}
   };
 }
@@ -148,38 +335,40 @@ var imagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\
 var detailsPath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.json$/i;
 var fullCommit = /^[a-f0-9]{40}$/;
 var maxImageBytes = 512 * 1024;
-var CatalogVersionError = class extends Error {
+
+class CatalogVersionError extends Error {
   constructor() {
-    super("\u0424\u043E\u0440\u043C\u0430\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u043D\u043E\u0432\u0435\u0435. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 Snap Core.");
+    super("Формат каталога новее. Обновите Snap Core.");
   }
-};
+}
 function object(value, fields, optional = []) {
   if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype || !fields.every((field) => Object.hasOwn(value, field)) || !Object.keys(value).every((field) => fields.includes(field) || optional.includes(field))) {
-    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+    throw new Error("Недопустимый формат каталога.");
   }
   return value;
 }
 function text(value, max) {
   if (typeof value !== "string" || value.length > max || !value.trim()) {
-    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0435 \u0442\u0435\u043A\u0441\u0442\u043E\u0432\u043E\u0435 \u043F\u043E\u043B\u0435 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+    throw new Error("Недопустимое текстовое поле каталога.");
   }
   return value;
 }
 function matches(value, pattern) {
-  if (typeof value !== "string" || !pattern.test(value)) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0435 \u043F\u043E\u043B\u0435 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+  if (typeof value !== "string" || !pattern.test(value))
+    throw new Error("Недопустимое поле каталога.");
   return value;
 }
 function httpsURL(value) {
   const url = new URL(value);
   if (url.protocol !== "https:" || url.port || url.username || url.password || url.hash || !url.hostname.includes(".") || url.hostname.endsWith(".") || url.hostname.startsWith("[")) {
-    throw new Error("\u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u0434\u043E\u043B\u0436\u0435\u043D \u0438\u043C\u0435\u0442\u044C \u043E\u0431\u044B\u0447\u043D\u044B\u0439 HTTPS-\u0430\u0434\u0440\u0435\u0441.");
+    throw new Error("Источник должен иметь обычный HTTPS-адрес.");
   }
   return url;
 }
 function parseSource(value) {
-  const kind = value && typeof value === "object" && "kind" in value ? value.kind : void 0;
+  const kind = value && typeof value === "object" && "kind" in value ? value.kind : undefined;
   if (kind === "commit") {
-    const row2 = object(value, [
+    const row = object(value, [
       "kind",
       "repository",
       "commit",
@@ -187,31 +376,32 @@ function parseSource(value) {
     ]);
     return {
       kind,
-      repository: matches(row2.repository, repository),
-      commit: matches(row2.commit, fullCommit),
-      path: matches(row2.path, packagePath)
+      repository: matches(row.repository, repository),
+      commit: matches(row.commit, fullCommit),
+      path: matches(row.path, packagePath)
     };
   }
   if (kind === "release") {
-    const row2 = object(value, [
+    const row = object(value, [
       "kind",
       "repository",
       "tag",
       "asset"
     ]);
-    const asset = matches(row2.asset, packagePath);
-    const tag = matches(row2.tag, versionTag);
+    const asset = matches(row.asset, packagePath);
+    const tag = matches(row.tag, versionTag);
     if (asset.includes("/") || tag.split("/").some((part) => !part || part === "." || part === "..")) {
-      throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0430\u0434\u0440\u0435\u0441 \u0440\u0435\u043B\u0438\u0437\u0430.");
+      throw new Error("Недопустимый адрес релиза.");
     }
     return {
       kind,
-      repository: matches(row2.repository, repository),
+      repository: matches(row.repository, repository),
       tag,
       asset
     };
   }
-  if (kind !== "external") throw new Error("\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0439 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u043F\u0430\u043A\u0435\u0442\u0430.");
+  if (kind !== "external")
+    throw new Error("Неизвестный источник пакета.");
   const row = object(value, [
     "kind",
     "url"
@@ -230,7 +420,7 @@ function parseFile(value, pattern, min, max) {
     "bytes"
   ]);
   if (typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes < min || row.bytes > max) {
-    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+    throw new Error("Недопустимый размер файла каталога.");
   }
   return {
     repository: matches(row.repository, repository),
@@ -246,7 +436,7 @@ function catalogVersionAfter(version, previous) {
   const difference = parts.findIndex((part, i) => part !== old[i]);
   return difference !== -1 && parts[difference] > old[difference];
 }
-function parseCatalogEntry(value, schema = 4) {
+function parseCatalogEntry(value, schema = 5) {
   const row = object(value, [
     "id",
     "name",
@@ -261,10 +451,7 @@ function parseCatalogEntry(value, schema = 4) {
     "digest",
     "bytes",
     "source"
-  ], schema >= 2 ? [
-    "image",
-    "details"
-  ] : ["image"]);
+  ], ["image", ...schema >= 2 ? ["details"] : [], ...schema >= 5 ? ["installManifest"] : []]);
   const {
     id,
     name,
@@ -280,13 +467,20 @@ function parseCatalogEntry(value, schema = 4) {
     entry: "index.html"
   });
   if (row.runtime !== "sandbox" || typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes <= 0 || row.bytes > MAX_APP_PACKAGE_BYTES || !Array.isArray(row.tags) || row.tags.length > 12) {
-    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
+    throw new Error("Недопустимая запись каталога.");
   }
   const tags = row.tags.map((tag) => text(tag, 32));
-  if (new Set(tags).size !== tags.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0442\u0435\u0433.");
+  if (new Set(tags).size !== tags.length)
+    throw new Error("Повторяющийся тег.");
   const capabilities = parseAppCapabilities(row.capabilities);
-  if (schema < 3 && capabilities.includes("internet")) throw new Error("\u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u043D\u0430 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 3.");
-  if (schema < 4 && capabilities.includes("background")) throw new Error("\u0424\u043E\u043D\u043E\u0432\u044B\u0435 \u0441\u043B\u0443\u0436\u0431\u044B \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430 \u0432\u0435\u0440\u0441\u0438\u0438 4.");
+  if (schema < 3 && capabilities.includes("internet"))
+    throw new Error("Разрешение на интернет требует каталога версии 3.");
+  if (schema < 4 && capabilities.includes("background"))
+    throw new Error("Фоновые службы требуют каталога версии 4.");
+  const installManifest = row.installManifest === undefined ? undefined : parseManifest(row.installManifest);
+  if (installManifest && (installManifest.id !== id || installManifest.name !== name || installManifest.version !== version || installManifest.coreApi.min !== coreApi.min || installManifest.coreApi.max !== coreApi.max || installManifest.capabilities.length !== capabilities.length || installManifest.capabilities.some((capability) => !capabilities.includes(capability)))) {
+    throw new Error("Манифест установки не совпадает с записью каталога.");
+  }
   return {
     id,
     name,
@@ -301,13 +495,14 @@ function parseCatalogEntry(value, schema = 4) {
     digest: matches(row.digest, hash),
     bytes: row.bytes,
     source: parseSource(row.source),
-    ...row.image === void 0 ? {} : { image: parseFile(row.image, imagePath, 33, maxImageBytes) },
-    ...row.details === void 0 ? {} : { details: parseFile(row.details, detailsPath, 1, 64 * 1024) }
+    ...installManifest ? { installManifest } : {},
+    ...row.image === undefined ? {} : { image: parseFile(row.image, imagePath, 33, maxImageBytes) },
+    ...row.details === undefined ? {} : { details: parseFile(row.details, detailsPath, 1, 64 * 1024) }
   };
 }
 function parseCatalog(value) {
-  if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > 4) {
-    throw new CatalogVersionError();
+  if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > 5) {
+    throw new CatalogVersionError;
   }
   const {
     schema,
@@ -318,9 +513,11 @@ function parseCatalog(value) {
     "sequence",
     "entries"
   ]);
-  if (schema !== 1 && schema !== 2 && schema !== 3 && schema !== 4 || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("\u041D\u0435\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043C\u044B\u0439 \u043A\u0430\u0442\u0430\u043B\u043E\u0433.");
+  if (schema !== 1 && schema !== 2 && schema !== 3 && schema !== 4 && schema !== 5 || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4)
+    throw new Error("Неподдерживаемый каталог.");
   const parsed = entries.map((entry) => parseCatalogEntry(entry, schema));
-  if (new Set(parsed.map((item) => item.id)).size !== parsed.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F.");
+  if (new Set(parsed.map((item) => item.id)).size !== parsed.length)
+    throw new Error("Повторяющийся идентификатор приложения.");
   return {
     schema,
     sequence,
@@ -329,10 +526,10 @@ function parseCatalog(value) {
 }
 
 // scripts/catalog-admin.ts
-var recordLimit = 8192;
+var recordLimit = 32 * 1024;
 var catalogLimit = 1e4;
-var domain = "SNAP-CATALOG-PUBLISHER-1\0";
-var removalDomain = "SNAP-CATALOG-REMOVE-1\0";
+var domain = "SNAP-CATALOG-PUBLISHER-1\x00";
+var removalDomain = "SNAP-CATALOG-REMOVE-1\x00";
 var recordPath = /^entries\/[a-f0-9]{2}\/[a-f0-9]{64}\.json$/;
 var revision = /^[a-f0-9]{40}$/;
 var git = (...args) => execFileSync("git", args, {
@@ -351,7 +548,7 @@ function revocationPath(file) {
   return "revocations/" + file.split("/").at(-1);
 }
 function catalogFiles(commit, directory) {
-  return git("ls-tree", "-r", "--name-only", "-z", commit, "--", directory + "/").split("\0").filter(Boolean);
+  return git("ls-tree", "-r", "--name-only", "-z", commit, "--", directory + "/").split("\x00").filter(Boolean);
 }
 function normalize(value) {
   const entry = parseCatalogEntry(value);
@@ -371,21 +568,26 @@ function record2(decoded) {
   const entry = normalize(decoded.entry);
   const keyBytes = Buffer.from(decoded.key, "base64");
   const signature = Buffer.from(decoded.signature, "base64");
-  if (keyBytes.length !== 44 || signature.length !== 64 || keyBytes.toString("base64") !== decoded.key || signature.toString("base64") !== decoded.signature || digest(keyBytes) !== entry.publisher) throw new Error("Invalid publisher proof.");
+  if (keyBytes.length !== 44 || signature.length !== 64 || keyBytes.toString("base64") !== decoded.key || signature.toString("base64") !== decoded.signature || digest(keyBytes) !== entry.publisher)
+    throw new Error("Invalid publisher proof.");
   const key = createPublicKey({
     format: "der",
     type: "spki",
     key: keyBytes
   });
-  if (key.asymmetricKeyType !== "ed25519" || !verify(null, serialized(entry), key, signature)) throw new Error("Invalid publisher signature.");
+  if (key.asymmetricKeyType !== "ed25519" || !verify(null, serialized(entry), key, signature))
+    throw new Error("Invalid publisher signature.");
   return entry;
 }
 function readBlob(commit, file) {
-  if (!revision.test(commit) || !recordPath.test(file)) throw new Error("Invalid revision or record path.");
+  if (!revision.test(commit) || !recordPath.test(file))
+    throw new Error("Invalid revision or record path.");
   const meta = git("ls-tree", commit, "--", file);
-  if (!/^100644 blob [a-f0-9]{40}\t/.test(meta)) throw new Error("Catalog record must be an ordinary file.");
+  if (!/^100644 blob [a-f0-9]{40}\t/.test(meta))
+    throw new Error("Catalog record must be an ordinary file.");
   const ref = `${commit}:${file}`;
-  if (Number(git("cat-file", "-s", ref).trim()) > recordLimit) throw new Error("Catalog record exceeds 8192 bytes.");
+  if (Number(git("cat-file", "-s", ref).trim()) > recordLimit)
+    throw new Error("Catalog record exceeds 32 KiB.");
   return execFileSync("git", [
     "cat-file",
     "blob",
@@ -401,14 +603,15 @@ function decode(contents) {
 function readRecord(commit, file) {
   const contents = readBlob(commit, file);
   const entry = record2(decode(contents));
-  if (expectedPath(entry) !== file) throw new Error("Catalog record path does not match its app ID.");
+  if (expectedPath(entry) !== file)
+    throw new Error("Catalog record path does not match its app ID.");
   return {
     entry,
     contents
   };
 }
 function removalPayload(file, contents) {
-  return Buffer.from(removalDomain + file + "\0" + digest(contents));
+  return Buffer.from(removalDomain + file + "\x00" + digest(contents));
 }
 function validateRemoval(file, contents, proof) {
   if (!proof || typeof proof !== "object" || Object.keys(proof).length !== 2 || !("remove" in proof) || proof.remove !== digest(contents) || !("signature" in proof) || typeof proof.signature !== "string") {
@@ -422,9 +625,10 @@ function validateRemoval(file, contents, proof) {
   }
 }
 function validate(base, head, author) {
-  if (!revision.test(base) || !revision.test(head) || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(author)) throw new Error("Invalid GitHub PR metadata.");
+  if (!revision.test(base) || !revision.test(head) || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(author))
+    throw new Error("Invalid GitHub PR metadata.");
   git("merge-base", "--is-ancestor", base, head);
-  const change = git("diff", "--name-status", "--no-renames", base, head, "--").trim().split("	");
+  const change = git("diff", "--name-status", "--no-renames", base, head, "--").trim().split("\t");
   const [
     kind,
     file
@@ -436,17 +640,25 @@ function validate(base, head, author) {
   const next = decode(contents);
   if (kind === "M" && next && typeof next === "object" && "remove" in next) {
     const previous = readRecord(base, file);
-    if (previous.entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
+    if (previous.entry.namespace !== author.toLowerCase())
+      throw new Error("Publisher namespace must match the pull request author.");
     validateRemoval(file, previous.contents, next);
     return { path: file, remove: true };
   }
   const entry = record2(next);
-  if (expectedPath(entry) !== file) throw new Error("Catalog record path does not match its app ID.");
-  if (entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
-  if (git("ls-tree", base, "--", revocationPath(file)).trim()) throw new Error("This app ID has been delisted.");
+  if (expectedPath(entry) !== file)
+    throw new Error("Catalog record path does not match its app ID.");
+  if (entry.namespace !== author.toLowerCase())
+    throw new Error("Publisher namespace must match the pull request author.");
+  if (git("ls-tree", base, "--", revocationPath(file)).trim())
+    throw new Error("This app ID has been delisted.");
   if (kind === "M") {
     const { entry: previous } = readRecord(base, file);
-    if (previous.id !== entry.id || previous.namespace !== entry.namespace || previous.publisher !== entry.publisher || !catalogVersionAfter(entry.version, previous.version)) throw new Error("Submit a newer version signed by the registered publisher.");
+    const { installManifest, ...listing } = entry;
+    const metadataOnly = installManifest && !previous.installManifest && isDeepStrictEqual(listing, previous);
+    if (previous.id !== entry.id || previous.namespace !== entry.namespace || previous.publisher !== entry.publisher || !metadataOnly && !catalogVersionAfter(entry.version, previous.version)) {
+      throw new Error("Submit a newer version signed by the registered publisher.");
+    }
   } else if (catalogFiles(base, "entries").length >= catalogLimit) {
     throw new Error("Catalog has reached its record limit. Updates to existing apps are still accepted.");
   }
@@ -456,14 +668,16 @@ function validate(base, head, author) {
   };
 }
 function snapshotEntries(commit) {
-  if (!revision.test(commit)) throw new Error("Invalid catalog revision.");
+  if (!revision.test(commit))
+    throw new Error("Invalid catalog revision.");
   const files = catalogFiles(commit, "entries");
-  if (files.length > catalogLimit) throw new Error("Catalog has too many entries.");
+  if (files.length > catalogLimit)
+    throw new Error("Catalog has too many entries.");
   const blocked = new Set(catalogFiles(commit, "revocations"));
   return files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
 }
 function signedSnapshot(entries, sequence, privateKey) {
-  const schema = entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
+  const schema = entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
   const index = {
     schema,
     sequence,
@@ -471,18 +685,21 @@ function signedSnapshot(entries, sequence, privateKey) {
   };
   parseCatalog(index);
   const json = Buffer.from(JSON.stringify(index));
-  if (json.length > 24 * 1024 * 1024) throw new Error("Expanded index exceeds 24 MiB.");
+  if (json.length > 24 * 1024 * 1024)
+    throw new Error("Expanded index exceeds 24 MiB.");
   const payload = Buffer.concat([
     Buffer.from(`SNAPCAT${index.schema}`),
     gzipSync2(json)
   ]);
   const key = createPrivateKey(privateKey);
-  if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected an Ed25519 catalog key.");
+  if (key.asymmetricKeyType !== "ed25519")
+    throw new Error("Expected an Ed25519 catalog key.");
   const envelope = Buffer.concat([
     sign(null, payload, key),
     payload
   ]);
-  if (envelope.length > 5 * 1024 * 1024) throw new Error("Signed index exceeds 5 MiB.");
+  if (envelope.length > 5 * 1024 * 1024)
+    throw new Error("Signed index exceeds 5 MiB.");
   return envelope;
 }
 var [
@@ -493,24 +710,31 @@ var [
   ...extra
 ] = process.argv.slice(2);
 try {
-  if (extra.length) throw new Error("Unexpected catalog arguments.");
+  if (extra.length)
+    throw new Error("Unexpected catalog arguments.");
   if (command === "attest" && first && second && !third) {
     const input = readFileSync(first);
-    if (input.length > recordLimit) throw new Error("Entry exceeds 8192 bytes.");
+    if (input.length > recordLimit)
+      throw new Error("Entry exceeds 32 KiB.");
     const entry = normalize(JSON.parse(input.toString("utf8")));
     const key = createPrivateKey(readFileSync(second));
-    if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected the Ed25519 key used for the package.");
+    if (key.asymmetricKeyType !== "ed25519")
+      throw new Error("Expected the Ed25519 key used for the package.");
     const publicKey = createPublicKey(key).export({
       format: "der",
       type: "spki"
     });
-    if (entry.publisher !== digest(publicKey)) throw new Error("Publisher fingerprint does not match your key.");
-    console.error(expectedPath(entry));
-    console.log(JSON.stringify({
+    if (entry.publisher !== digest(publicKey))
+      throw new Error("Publisher fingerprint does not match your key.");
+    const signed = JSON.stringify({
       entry,
       key: publicKey.toString("base64"),
       signature: sign(null, serialized(entry), key).toString("base64")
-    }, null, 2));
+    }, null, 2);
+    if (Buffer.byteLength(signed) + 1 > recordLimit)
+      throw new Error("Catalog record exceeds 32 KiB.");
+    console.error(expectedPath(entry));
+    console.log(signed);
   } else if (command === "remove" && first && second && third) {
     const { entry, contents } = readRecord(git("rev-parse", "--verify", first + "^{commit}").trim(), second);
     const key = createPrivateKey(readFileSync(third));
@@ -525,7 +749,8 @@ try {
     const privateKey = readFileSync(0);
     const sequence = Number(second);
     writeFileSync(third, signedSnapshot(entries, sequence, privateKey), { flag: "wx" });
-  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | remove <ref> <entry-path> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
+  } else
+    throw new Error("Usage: attest <entry.json> <publisher.pem> | remove <ref> <entry-path> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Catalog command failed.");
   process.exitCode = 1;

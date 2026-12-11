@@ -262,6 +262,14 @@ For HTTPS, use `{"kind":"external","url":"https://example.com/timer-1.0.0.snapp"
 The listing and package must agree on ID, title, version, publisher,
 compatibility, capabilities, byte count and hash.
 
+`snapp release prepare` copies the verified package manifest into the
+publisher-signed record as `installManifest`. Snap Core can then show the
+package's permission requests before downloading it. The catalog binds the
+manifest to the exact package hash, and Core checks both before installing.
+For an existing listing, the registered publisher can add this field once
+with the same version by preparing the original package and preserving every
+other listing field.
+
 An optional `image` object accepts `repository`, a pinned `commit`, the
 PNG `path`, SHA-256 `digest` and exact `bytes`. Host the image in GitHub.
 Use a PNG no larger than 512 KiB or 1024 × 1024 pixels. Core fetches it

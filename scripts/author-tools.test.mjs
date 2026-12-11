@@ -59,6 +59,7 @@ test("build, inspect and prepare a signed background package listing", async () 
     const record = command("snapp.mjs", ["release", "prepare", packageFile, key, listing, output]);
     const signed = JSON.parse(await readFile(resolve(output, record), "utf8"));
     assert.deepEqual(signed.entry.capabilities, manifest.capabilities);
+    assert.deepEqual(signed.entry.installManifest, inspected.manifest);
     assert.equal(signed.entry.digest, inspected.digest);
 
     await writeFile(manifestFile, JSON.stringify({ ...manifest, id: "snap-sdk-stress" }));
