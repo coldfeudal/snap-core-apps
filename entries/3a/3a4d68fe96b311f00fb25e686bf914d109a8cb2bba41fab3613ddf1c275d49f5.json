@@ -1,0 +1,60 @@
+{
+  "entry": {
+    "id": "coldfeudal-catalog-validation-fixture",
+    "name": "Catalog validation fixture",
+    "version": "1.0.0",
+    "coreApi": {
+      "min": 1,
+      "max": 1
+    },
+    "capabilities": [],
+    "namespace": "coldfeudal",
+    "description": "Disposable fixture for validation only. No package is published.",
+    "tags": [],
+    "runtime": "sandbox",
+    "publisher": "bcc7b96cfd45cf1a9807438660017790417733d650e0fe6362cadc81785df284",
+    "digest": "80b54eafd62f28369936776159128f3c58f8e5b490e8ada814c5acbb1828377b",
+    "bytes": 496,
+    "source": {
+      "kind": "release",
+      "repository": "coldfeudal/catalog-validation-fixture",
+      "tag": "validation",
+      "asset": "fixture.snapp"
+    },
+    "installManifest": {
+      "schemaVersion": 1,
+      "id": "coldfeudal-catalog-validation-fixture",
+      "name": "Catalog validation fixture",
+      "version": "1.0.0",
+      "entry": "index.html",
+      "coreApi": {
+        "min": 1,
+        "max": 1
+      },
+      "capabilities": [],
+      "localNetworkOrigins": [
+        "http://127.0.0.1:8080"
+      ],
+      "sqliteLimits": {
+        "total": 14000000,
+        "databases": {
+          "default": 8000000,
+          "archive": null
+        }
+      },
+      "databaseRequests": [
+        {
+          "engine": "postgres",
+          "name": "local",
+          "hostname": "127.0.0.1",
+          "port": 5432,
+          "database": "demo",
+          "mode": "read",
+          "local": true
+        }
+      ]
+    }
+  },
+  "key": "MCowBQYDK2VwAyEA71tAkvG3UhwbvJwFpcdU2BnL1jd/E/awpq+cyxVeIB0=",
+  "signature": "kVVNdWOkMQcIaQ2jqdpFzaZlmShmNd62Aa227lSuRQWsD1wurMPW9Fr0PXkZewLwljsDkzN+jNACbNDN4/UMCA=="
+}
