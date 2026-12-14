@@ -341,6 +341,10 @@ signed catalog is published. Installed copies remain available.
 
 ## Publisher recovery and ownership
 
+Public app IDs start with the publisher namespace and a hyphen. The catalog
+reserves 32 lowercase hexadecimal characters, alone or followed by a hyphen,
+for invitation routing.
+
 The app ID is bound to the publisher namespace and signing key. Recover a
 lost signing key from backup or recover access to the publisher account
 through GitHub before submitting updates. A team can keep the app ID during
@@ -388,7 +392,9 @@ node scripts/invite-app.mjs encrypt ../private/timer.snapp-invites.json ../timer
 
 Create the private directory outside the checkout and keep it accessible
 only to the publisher. Back up the local state and signing key. The state
-contains the active invitation secrets. Send each invitation file privately
+contains the stable routing ID and active invitation secrets. Reuse it for
+every release of the same app. Starting a new state file creates a different
+routing ID. Send each invitation file privately
 to its recipient. The release output holds two files with opaque filenames.
 Upload those files to an existing GitHub Release in your binaries repository
 with `upload`, or upload them together to your own HTTPS host.

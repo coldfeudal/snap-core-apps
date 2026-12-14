@@ -323,6 +323,16 @@ test("prepare two signed releases and revoke one invitation for future builds", 
     assert.deepEqual(await readFile(opened2), await readFile(package2));
 
     const payload = JSON.parse(await readFile(access2, "utf8"));
+    const previous = JSON.parse(await readFile(access1, "utf8"));
+    assert.match(payload.id, /^[a-f0-9]{32}$/);
+    assert.equal(payload.id, previous.id);
+    assert.notEqual(payload.revision, previous.revision);
+    assert.notEqual(payload.revision, payload.id);
+    const reserved = join(root, "reserved-entry.json");
+    await writeFile(reserved, JSON.stringify({
+      ...outputs[0].record.entry, id: payload.id + "-timer", namespace: payload.id,
+    }));
+    command("catalog.mjs", ["attest", reserved, key], /ID зарезервирован для приглашений/);
     assert.equal(payload.wraps.length, 1);
     assert.doesNotMatch(JSON.stringify(payload), /example-sdk|1\.1\.0/);
     const tampered = join(root, "tampered.access.json");

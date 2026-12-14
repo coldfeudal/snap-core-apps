@@ -195,7 +195,8 @@ async function main() {
   }
   if (command === "init" && args === 2) {
     const { manifest, publisher } = inspect(second);
-    return writeFile(first, json({ schema: format, id: opaque(), appId: manifest.id, publisher, active: [] }), privateFile);
+    const id = digest(json(["snap-core-invitation-id", publisher, manifest.id, encode(randomBytes(32))])).slice(0, 32);
+    return writeFile(first, json({ schema: format, id, appId: manifest.id, publisher, active: [] }), privateFile);
   }
   if (["issue", "revoke"].includes(command) && args === 2 && label.test(second)) return changeState(first, command, second);
   if (command === "export" && args === 3 && third.endsWith(".snapp-invite")) {

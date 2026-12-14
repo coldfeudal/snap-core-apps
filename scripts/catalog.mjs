@@ -397,6 +397,9 @@ var expand = promisify(gunzip);
 var MAX_APP_FILE_BYTES = 16 * 1024 * 1024;
 var MAX_APP_ICON_BYTES = 512 * 1024;
 
+// electron/catalogContract.ts
+var invitationRoutePrefix = /^[a-f0-9]{32}(?:-|$)/;
+
 // electron/catalogSchema.ts
 var hash = /^[a-f0-9]{64}$/;
 var repository = /^[a-z0-9][a-z0-9-]{0,38}\/(?!\.{1,2}$)[a-z0-9_.-]{1,100}$/i;
@@ -535,6 +538,7 @@ function parseCatalogEntry(value, schema = MAX_CATALOG_SCHEMA) {
     capabilities: [],
     entry: "index.html"
   });
+  if (invitationRoutePrefix.test(id)) throw new Error("ID \u0437\u0430\u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u043E\u0432\u0430\u043D \u0434\u043B\u044F \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0439.");
   if (row.runtime !== "sandbox" && (schema < 6 || row.runtime !== "hybrid") || typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes <= 0 || row.bytes > MAX_APP_PACKAGE_BYTES || !Array.isArray(row.tags) || row.tags.length > 12) {
     throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   }
