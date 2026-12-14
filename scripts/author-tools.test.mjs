@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash, createPublicKey, verify } from "node:crypto";
+import { createHash, createPublicKey, sign, verify } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -205,9 +205,48 @@ test("pack, submit and index LAN-only and required SSR manifests", async () => {
     git("add", "--", record);
     git("commit", "--quiet", "-m", "Submit signed SQLite limit requests");
     const sqliteHead = git("rev-parse", "HEAD");
-    runCatalog(["validate", iconsHead, sqliteHead, "example"]);
+    const canonical = JSON.parse(runCatalog(["validate", iconsHead, sqliteHead, "example"]));
+    const canonicalBytes = await readFile(join(root, record));
+    assert.deepEqual(Buffer.from(canonical.contents, "base64"), canonicalBytes);
+    const shuffleFields = (_key, value) => value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).reverse()) : value;
+    await writeFile(join(root, record), JSON.stringify(JSON.parse(canonicalBytes), shuffleFields, "\t").replaceAll("\n", "\r\n"));
+    git("add", "--", record);
+    git("commit", "--quiet", "-m", "Submit equivalent record with shuffled keys and CRLF");
+    const shuffledHead = git("rev-parse", "HEAD");
+    assert.deepEqual(JSON.parse(runCatalog(["validate", iconsHead, shuffledHead, "example"])), canonical);
+    command("snapp.mjs", ["catalog", "format", join(root, record), "--check"], /not formatted/);
+    command("snapp.mjs", ["catalog", "format", join(root, record)]);
+    command("snapp.mjs", ["catalog", "format", join(root, record), "--check"]);
+    assert.deepEqual(await readFile(join(root, record)), canonicalBytes);
+    await writeFile(manifestFile, JSON.stringify(sqlite, shuffleFields));
+    command("snapp.mjs", ["app", "format", manifestFile, "--check"], /not formatted/);
+    command("snapp.mjs", ["app", "format", manifestFile]);
+    command("snapp.mjs", ["app", "format", manifestFile, "--check"]);
+    assert.equal(await readFile(manifestFile, "utf8"), JSON.stringify(JSON.parse(canonicalBytes).entry.installManifest, null, 2) + "\n");
+
+    git("restore", "--", record);
+    git("switch", "--detach", iconsHead);
+    const legacy = JSON.parse(canonicalBytes);
+    legacy.entry.installManifest.sqliteLimits.databases = sqliteLimits.databases;
+    legacy.signature = sign(null, Buffer.from("SNAP-CATALOG-PUBLISHER-1\0" + JSON.stringify(legacy.entry)), signingKey).toString("base64");
+    await writeFile(join(root, record), JSON.stringify(legacy));
+    git("add", "--", record);
+    git("commit", "--quiet", "-m", "Represent a record signed before deterministic map ordering");
+    const legacyHead = git("rev-parse", "HEAD");
+    const legacyValidation = spawnSync(process.execPath, [catalog, "validate", iconsHead, legacyHead, "example"], { cwd: root, encoding: "utf8" });
+    assert.equal(legacyValidation.status, 1, legacyValidation.stderr);
+    assert.match(legacyValidation.stderr, /attest this record again/);
+    runCatalog(["snapshot", legacyHead, "5", join(root, "legacy.sqlite.catalog")], signingKey);
+
+    git("switch", "-c", "main", iconsHead);
+    await writeFile(join(root, record), Buffer.from(canonical.contents, "base64"));
+    git("add", "--", record);
+    git("commit", "--quiet", "-m", "Apply the trusted workflow output");
+    const acceptedHead = git("rev-parse", "HEAD");
+    assert.deepEqual(JSON.parse(runCatalog(["validate", iconsHead, acceptedHead, "example"])), canonical);
     const sqliteOutput = join(root, "sqlite.catalog");
-    runCatalog(["snapshot", sqliteHead, "4", sqliteOutput], signingKey);
+    runCatalog(["snapshot", acceptedHead, "4", sqliteOutput], signingKey);
     const sqlitePayload = (await readFile(sqliteOutput)).subarray(64);
     assert.equal(sqlitePayload.subarray(0, 8).toString(), "SNAPCAT8");
     const sqliteIndex = JSON.parse(gunzipSync(sqlitePayload.subarray(8)));

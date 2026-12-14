@@ -24,8 +24,10 @@ publisher key and GitHub account. Reuse the signed package from the stable
 Core build for the same version so its bundled and hosted copies are identical.
 Submission automation preflights the PR head and changed-file count with
 GitHub, reads only Git objects from contributor branches, trusts the validator at the
-base revision, and restricts a PR to one regular JSON record. The write job
-checks the PR head and commits only those validated bytes. GitHub checks the
+base revision, and restricts a PR to one regular JSON record. The validator
+formats the accepted record and verifies that the formatted bytes still carry
+the publisher's proof. The write job checks the PR head and commits that
+formatted output. GitHub checks the
 expected `main` revision as part of the branch update. If it moved, the
 publisher updates the PR branch and the next validation uses the new base.
 On success the workflow logs the catalog commit SHA and closes the matching
@@ -40,7 +42,8 @@ protects the branch from deletion and force pushes and allows the workflow's
 fast-forward commits.
 
 Each validation or write job has a five-minute deadline. Each submission
-changes at most one 8 KiB record. The registry admits at most 10,000
+changes at most one 32 KiB record. The same byte limit applies after formatting.
+The registry admits at most 10,000
 reserved IDs, including delisted IDs. It still accepts updates to existing
 active records at capacity. These bounds protect individual runs and the
 index. GitHub accounts alone do not prevent coordinated spam. Maintainers can

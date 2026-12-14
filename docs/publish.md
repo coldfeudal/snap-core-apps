@@ -24,6 +24,14 @@ Run the standalone `node scripts/*.mjs` commands from a catalog checkout.
 They run without installing JavaScript dependencies. Release uploads require
 GitHub CLI.
 
+Use `snapp app format ./dist/snapp.json` or `snapp catalog format ./submission/record.json`
+to format a local file. Add `--check` to validate formatting without writing.
+The submission workflow formats accepted catalog records before committing them.
+It uses two-space indentation, LF line endings and the schema's field order.
+Array elements stay in submission order. If an older tool signed an unordered
+map inside a listing and its signature cannot survive formatting, prepare the
+listing again with the current CLI before submitting it.
+
 ## Run the example app locally
 
 Use a recent Snap Core build that includes the SDK services used by the

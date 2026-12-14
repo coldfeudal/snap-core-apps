@@ -610,6 +610,33 @@ var digest = (data) => createHash("sha256").update(data).digest("hex");
 function serialized(entry) {
   return Buffer.from(domain + JSON.stringify(entry));
 }
+function prettyAuthorJson(value) {
+  return Buffer.from(JSON.stringify(value, null, 2) + "\n");
+}
+function sortedKeys(values) {
+  return Object.fromEntries(Object.keys(values).sort().map((key) => [key, values[key]]));
+}
+function orderedManifest(manifest) {
+  return {
+    ...manifest,
+    ...(manifest.fileTypeIcons ? { fileTypeIcons: sortedKeys(manifest.fileTypeIcons) } : {}),
+    ...(manifest.sqliteLimits?.databases ? {
+      sqliteLimits: { ...manifest.sqliteLimits, databases: sortedKeys(manifest.sqliteLimits.databases) }
+    } : {}),
+  };
+}
+function formatManifest(contents) {
+  const value = decode(contents);
+  const manifest = orderedManifest(parseManifest(value));
+  if ("requiredCapabilities" in value) {
+    const { schemaVersion, id, name, version, entry, coreApi, capabilities, ...optional } = manifest;
+    return prettyAuthorJson({ schemaVersion, id, name, version, entry, coreApi, capabilities, requiredCapabilities: [], ...optional });
+  }
+  return prettyAuthorJson(manifest);
+}
+function orderedEntry(entry) {
+  return entry.installManifest ? { ...entry, installManifest: orderedManifest(entry.installManifest) } : entry;
+}
 function expectedPath(entry) {
   const key = digest(entry.id);
   return `entries/${key.slice(0, 2)}/${key}.json`;
@@ -631,11 +658,12 @@ function normalize(value) {
   }
   return entry;
 }
-function record2(decoded) {
+function record2(decoded, order = false) {
   if (!decoded || typeof decoded !== "object" || Object.keys(decoded).length !== 3 || !("entry" in decoded) || !("key" in decoded) || !("signature" in decoded) || typeof decoded.key !== "string" || typeof decoded.signature !== "string") {
     throw new Error("Expected an entry, publisher key and signature.");
   }
-  const entry = normalize(decoded.entry);
+  const normalized = normalize(decoded.entry);
+  const entry = order ? orderedEntry(normalized) : normalized;
   const keyBytes = Buffer.from(decoded.key, "base64");
   const signature = Buffer.from(decoded.signature, "base64");
   if (keyBytes.length !== 44 || signature.length !== 64 || keyBytes.toString("base64") !== decoded.key || signature.toString("base64") !== decoded.signature || digest(keyBytes) !== entry.publisher) throw new Error("Invalid publisher proof.");
@@ -664,6 +692,22 @@ function decode(contents) {
     fatal: true,
     ignoreBOM: true
   }).decode(contents));
+}
+function formatListing(input) {
+  let entry;
+  try {
+    entry = record2(input, true);
+  } catch (error) {
+    // Keep reading legacy proofs for existing entries. Newly accepted entries
+    // must verify after formatting because their committed bytes will differ.
+    record2(input);
+    throw new Error("The publisher must attest this record again to use the current field order.", { cause: error });
+  }
+  const { key, signature } = input;
+  const formatted = prettyAuthorJson({ entry, key, signature });
+  if (formatted.length > recordLimit) throw new Error("Formatted catalog record exceeds 32 KiB.");
+  record2(decode(formatted));
+  return { entry, formatted };
 }
 function readRecord(commit, file) {
   const contents = readBlob(commit, file);
@@ -707,7 +751,7 @@ function validate(base, head, author) {
     validateRemoval(file, previous.contents, next);
     return { path: file, remove: true };
   }
-  const entry = record2(next);
+  const { entry, formatted } = formatListing(next);
   if (expectedPath(entry) !== file) throw new Error("Catalog record path does not match its app ID.");
   if (entry.namespace !== author.toLowerCase()) throw new Error("Publisher namespace must match the pull request author.");
   if (git("ls-tree", base, "--", revocationPath(file)).trim()) throw new Error("This app ID has been delisted.");
@@ -723,7 +767,7 @@ function validate(base, head, author) {
   }
   return {
     path: file,
-    contents: contents.toString("base64")
+    contents: formatted.toString("base64")
   };
 }
 function snapshotEntries(commit) {
@@ -765,10 +809,18 @@ var [
 ] = process.argv.slice(2);
 try {
   if (extra.length) throw new Error("Unexpected catalog arguments.");
-  if (command === "attest" && first && second && !third) {
+  if ((command === "format" || command === "format-manifest") && first && (!second || second === "--check") && !third) {
+    const original = readFileSync(first);
+    if (command === "format" && original.length > recordLimit) throw new Error("Catalog record exceeds 32 KiB.");
+    const formatted = command === "format" ? formatListing(decode(original)).formatted : formatManifest(original);
+    if (!original.equals(formatted)) {
+      if (second === "--check") throw new Error("JSON is not formatted.");
+      writeFileSync(first, formatted);
+    }
+  } else if (command === "attest" && first && second && !third) {
     const input = readFileSync(first);
     if (input.length > recordLimit) throw new Error("Entry exceeds 32 KiB.");
-    const entry = normalize(JSON.parse(input.toString("utf8")));
+    const entry = orderedEntry(normalize(decode(input)));
     const key = createPrivateKey(readFileSync(second));
     if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected the Ed25519 key used for the package.");
     const publicKey = createPublicKey(key).export({
@@ -798,7 +850,7 @@ try {
     const privateKey = readFileSync(0);
     const sequence = Number(second);
     writeFileSync(third, signedSnapshot(entries, sequence, privateKey), { flag: "wx" });
-  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | remove <ref> <entry-path> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
+  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | format <record.json> [--check] | format-manifest <snapp.json> [--check] | remove <ref> <entry-path> <publisher.pem> | validate <base> <head> <author> | snapshot <ref> <sequence> <output> (catalog key on stdin)");
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Catalog command failed.");
   process.exitCode = 1;
