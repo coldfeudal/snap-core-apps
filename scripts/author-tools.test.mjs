@@ -127,9 +127,14 @@ test("pack, submit and index LAN-only, scoped network and required SSR manifests
 
     const catalog = fileURLToPath(new URL("catalog.mjs", import.meta.url));
     const output = join(root, "snap-core-apps.catalog");
-    const runCatalog = (args, input) => {
+    const runCatalog = (args, input, expectedError) => {
       const result = spawnSync(process.execPath, [catalog, ...args], { cwd: root, input, encoding: "utf8" });
       if (result.error) throw result.error;
+      if (expectedError) {
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(result.stderr, expectedError);
+        return;
+      }
       assert.equal(result.status, 0, result.stderr);
       return result.stdout.trim();
     };
@@ -179,17 +184,6 @@ test("pack, submit and index LAN-only, scoped network and required SSR manifests
     assert.equal(newPayload.subarray(0, 8).toString(), "SNAPCAT6");
     assert.ok(verify(null, newPayload, createPublicKey(signingKey), newSnapshot.subarray(0, 64)));
     assert.deepEqual(JSON.parse(gunzipSync(newPayload.subarray(8))).entries[0].installManifest, hybrid);
-
-    const invalidRecord = join(root, "invalid-record.json");
-    for (const overrides of [{ internetHosts: ["*"] }, { localNetworkOrigins: ["https://example.com"] }]) {
-      const invalid = { ...updatedEntry, installManifest: { ...updatedEntry.installManifest, ...overrides } };
-      await writeFile(invalidRecord, JSON.stringify({
-        entry: invalid,
-        key: updatedRecord.key,
-        signature: sign(null, Buffer.from("SNAP-CATALOG-PUBLISHER-1\0" + JSON.stringify(invalid)), signingKey).toString("base64"),
-      }));
-      command("catalog.mjs", ["format", invalidRecord], /Invalid (internet host patterns|local network origins)/);
-    }
 
     const icons = {
       ...hybrid, version: "1.2.0", fileExtensions: [".lan-document"],
@@ -272,6 +266,23 @@ test("pack, submit and index LAN-only, scoped network and required SSR manifests
     assert.equal(sqlitePayload.subarray(0, 8).toString(), "SNAPCAT8");
     const sqliteIndex = JSON.parse(gunzipSync(sqlitePayload.subarray(8)));
     assert.deepEqual(sqliteIndex.entries.map((entry) => entry.installManifest), [sqlite]);
+
+    const { entry: acceptedEntry, key: publisherKey } = JSON.parse(canonicalBytes);
+    for (const [overrides, error] of [
+      [{ internetHosts: ["*"] }, /Invalid internet host patterns/],
+      [{ localNetworkOrigins: ["https://example.com"] }, /Invalid local network origins/],
+    ]) {
+      const version = "1.4.0";
+      const invalid = { ...acceptedEntry, version, installManifest: { ...sqlite, version, ...overrides } };
+      await writeFile(join(root, record), JSON.stringify({
+        entry: invalid,
+        key: publisherKey,
+        signature: sign(null, Buffer.from("SNAP-CATALOG-PUBLISHER-1\0" + JSON.stringify(invalid)), signingKey).toString("base64"),
+      }));
+      git("add", "--", record);
+      git("commit", "--quiet", "-m", "Submit signed update with invalid network declaration");
+      runCatalog(["validate", acceptedHead, git("rev-parse", "HEAD"), "example"], undefined, error);
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }
