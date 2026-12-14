@@ -61,12 +61,18 @@ Maintainers can run it on demand.
 
 The on-wire format is a 64-byte Ed25519 signature followed by the signed
 payload. The payload is an ASCII format marker followed by gzip-compressed
-UTF-8 JSON. The marker is `SNAPCAT4` for background listings, `SNAPCAT3`
-for internet listings, `SNAPCAT2` for pinned details and `SNAPCAT1` otherwise.
-The JSON contains `schema`, monotonic `sequence` and `entries`. Future
-incompatible formats keep the signature framing and advance the format
-number, so an older client can authenticate the update notice. Publication
-checks GitHub's latest stable release independently of app prereleases.
+UTF-8 JSON. The marker is `SNAPCAT` followed by the decimal schema number.
+The JSON contains `schema`, monotonic `sequence` and `entries`. The
+publisher picks the minimum schema that preserves the included fields.
+Publish a compatible Core release before accepting the first localized
+public record, which requires schema 11. Stable Core 0.1.1 uses schema 5
+and reports a catalog load error for the two-digit format marker.
+
+`snapshot-legacy` generates a separately signed export that uses the
+`default` metadata values. The remaining fields still determine the
+minimum reader schema. The production workflow publishes the single
+canonical catalog asset. Publication checks GitHub's latest stable release
+independently of app prereleases.
 
 ## Reports, delisting and recovery
 

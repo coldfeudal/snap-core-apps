@@ -258,6 +258,30 @@ secrets, private URLs and personal information from logs and repro code.
 For a pinned source, use
 `{"kind":"commit","repository":"example/timer","commit":"<40-character commit>","path":"dist/timer.snapp"}`.
 For HTTPS, use `{"kind":"external","url":"https://example.com/timer-1.0.0.snapp"}`.
+
+### Localize a public listing
+
+The listing can provide a locale map for `name`, `description`, `image`,
+`screenshots` and individual screenshot captions. Each map requires
+`default`. Add up to 32 canonical BCP 47 tags such as `ru` or `pt-BR`.
+Core tries the exact language tag, then less specific tags, then `default`.
+You can write `default` in any language and omit its matching tag.
+
+```json
+{
+  "name": {"default": "Temporizador", "en": "Timer"},
+  "description": {"default": "Un temporizador de escritorio", "en": "A desktop timer"}
+}
+```
+
+Add these fields to `listing.json` alongside the namespace, tags and package
+source. The default name must match the signed package manifest. With no
+`name` field, the author tool uses the manifest's name. Each image variant
+uses the ordinary pinned GitHub image reference. Each gallery variant keeps
+its own screenshot order. Localized entries require Core with schema 11 support.
+
+### Additional listing and manifest options
+
 Use `internetHosts` for specific public destinations, such as
 `["api.example.com", "*.assets.example.com", "1.1.1.1", "[2606:4700::1111]"]`.
 A wildcard covers the named domain and its subdomains. Request the `internet`

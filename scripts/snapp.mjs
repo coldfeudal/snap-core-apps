@@ -66,15 +66,13 @@ for (const { name, description, script, operations } of groups) {
     const subcommand = group.command(command).description(summary);
     for (const parameter of parameters) subcommand.argument(`<${parameter}>`);
     const format = command === "format";
-    const scriptFile = format ? "catalog.mjs" : script;
-    const operation = format && name === "app" ? "format-manifest" : command;
     if (format) subcommand.option("--check", "Check formatting without writing to the file");
     subcommand.action((...args) => {
       const inputs = args.slice(0, parameters.length);
       if (format && args[parameters.length].check) inputs.push("--check");
-      run(scriptFile, operation, inputs);
+      run(script, command, inputs);
     });
-    menu.push({ name, script: scriptFile, command, operation, summary, parameters });
+    menu.push({ name, script, command, summary, parameters });
   }
 }
 
@@ -111,7 +109,7 @@ try {
     program.parse();
   } else if (process.stdin.isTTY && process.stdout.isTTY) {
     const operation = await promptForCommand();
-    if (operation) run(operation.script, operation.operation, operation.args);
+    if (operation) run(operation.script, operation.command, operation.args);
   } else {
     program.outputHelp();
   }

@@ -36,8 +36,11 @@ test("build, inspect and prepare a signed background package listing", async () 
     });
     command("pack-app.mjs", ["keygen", key]);
     const example = JSON.parse(await readFile(manifestFile, "utf8"));
-    const manifest = { ...example, id: "example-sdk", capabilities: ["notifications", "background"] };
+    const manifest = { ...example, id: "example-sdk", capabilities: ["notifications", "background"], defaultLocale: "es" };
     const build = ["build", app, key, packageFile];
+    const languages = join(app, "lang");
+    await mkdir(languages);
+    await writeFile(join(languages, "es.json"), JSON.stringify({ timer: { started: "%s: %d%%" } }));
 
     await writeFile(manifestFile, JSON.stringify({ ...manifest, capabilities: ["notifications"] }));
     command("pack-app.mjs", build, /must be declared together/);
@@ -48,6 +51,9 @@ test("build, inspect and prepare a signed background package listing", async () 
     assert.ok(!(await readdir(root)).includes("service.snapp"));
 
     await cp(fileURLToPath(new URL("../examples/sdk-example/service.mjs", import.meta.url)), join(app, manifest.background.entry));
+    await writeFile(join(languages, "en.json"), JSON.stringify({ timer: { started: "%s: %s%%" } }));
+    command("snapp.mjs", ["app", ...build], /Invalid app dictionary key or placeholders/);
+    await writeFile(join(languages, "en.json"), JSON.stringify({ timer: { started: "%2$d%%: %1$s" } }));
     command("snapp.mjs", ["app", ...build]);
     const inspected = JSON.parse(command("snapp.mjs", ["app", "inspect", packageFile]));
     assert.deepEqual(inspected.manifest, manifest);
@@ -62,12 +68,27 @@ test("build, inspect and prepare a signed background package listing", async () 
     assert.deepEqual(signed.entry.capabilities, manifest.capabilities);
     assert.deepEqual(signed.entry.installManifest, inspected.manifest);
     assert.equal(signed.entry.digest, inspected.digest);
+    assert.equal(signed.entry.name, manifest.name);
+
+    const metadata = JSON.parse(await readFile(listing, "utf8"));
+    const localizedName = { ru: "Таймер", default: manifest.name };
+    const localizedDescription = { default: "Temporizador", ru: "Тест таймера" };
+    await writeFile(listing, JSON.stringify({ ...metadata, name: localizedName, description: localizedDescription }));
+    const localizedOutput = join(root, "localized-submission");
+    const localizedRecord = command("snapp.mjs", ["release", "prepare", packageFile, key, listing, localizedOutput]);
+    const localized = JSON.parse(await readFile(resolve(localizedOutput, localizedRecord), "utf8")).entry;
+    assert.deepEqual(localized.name, localizedName);
+    assert.deepEqual(Object.keys(localized.name), ["default", "ru"]);
+    assert.deepEqual(localized.description, localizedDescription);
+    assert.equal(localized.installManifest.name, manifest.name);
+    await writeFile(listing, JSON.stringify({ ...metadata, name: { ...localizedName, default: "Other name" } }));
+    command("snapp.mjs", ["release", "prepare", packageFile, key, listing, localizedOutput], /манифест/i);
+    await writeFile(listing, JSON.stringify(metadata));
 
     await writeFile(manifestFile, JSON.stringify({ ...manifest, id: "snap-sdk-stress" }));
     const reservedPackage = join(root, "reserved.snapp");
     command("pack-app.mjs", ["build", app, key, reservedPackage]);
     command("snapp.mjs", ["release", "prepare", reservedPackage, key, listing, output], /reserved for its original publisher/);
-    const metadata = JSON.parse(await readFile(listing, "utf8"));
     await writeFile(listing, JSON.stringify({ ...metadata, namespace: "coldfeudal" }));
     command("snapp.mjs", ["release", "prepare", reservedPackage, key, listing, output], /reserved for its original publisher/);
   } finally {

@@ -74,6 +74,124 @@ function appFileExtension(value) {
   return validFileExtension(value) && !reservedExtensions.has(value.slice(1)) ? value : void 0;
 }
 
+// electron/appTranslations.ts
+var maxDictionaryBytes = 128 * 1024;
+var maxDictionaries = 32;
+var maxDictionaryTotalBytes = 1024 * 1024;
+function appLocale(value) {
+  if (typeof value !== "string" || value.length > 64 || !/^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$/.test(value)) return;
+  try {
+    return Intl.getCanonicalLocales(value)[0];
+  } catch {
+    return void 0;
+  }
+}
+function dictionaryPath(locale) {
+  return `lang/${locale}.json`;
+}
+function dictionaryBytes(bytes) {
+  if (bytes.byteLength > maxDictionaryBytes) throw new Error("App dictionary exceeds 128 KiB");
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+function parseDictionary(input) {
+  const messages = /* @__PURE__ */ new Map();
+  const whitespace = /[ \r\n\t]*/y;
+  const stringToken = /"(?:[^"\\]|\\.)*"/sy;
+  let offset = 0;
+  function peek() {
+    whitespace.lastIndex = offset;
+    whitespace.exec(input);
+    offset = whitespace.lastIndex;
+    return input[offset];
+  }
+  function expect(character) {
+    if (peek() !== character) throw new Error("Invalid app dictionary JSON");
+    offset += 1;
+  }
+  function readString() {
+    peek();
+    stringToken.lastIndex = offset;
+    const token = stringToken.exec(input);
+    if (!token) throw new Error("App dictionaries require string leaves");
+    offset = stringToken.lastIndex;
+    return JSON.parse(token[0]);
+  }
+  function object(prefix, depth) {
+    if (depth > 16) throw new Error("App dictionary nesting exceeds 16 levels");
+    expect("{");
+    const keys2 = /* @__PURE__ */ new Set();
+    if (peek() !== "}") {
+      do {
+        if (keys2.size) expect(",");
+        const key = readString();
+        if (!/^[\p{L}\p{N}_-]{1,64}$/u.test(key)) throw new Error("Invalid app dictionary key segment");
+        if (keys2.has(key)) throw new Error("Duplicate app dictionary key");
+        keys2.add(key);
+        expect(":");
+        const path2 = prefix + key;
+        if (peek() === "{") object(path2 + ".", depth + 1);
+        else messages.set(path2, readString());
+      } while (peek() === ",");
+    }
+    expect("}");
+    if (prefix && !keys2.size) throw new Error("Empty nested app dictionary object");
+  }
+  object("", 1);
+  if (peek() !== void 0) throw new Error("Invalid app dictionary JSON");
+  return messages;
+}
+function argumentTypeSignature(message) {
+  const positions = /* @__PURE__ */ new Map();
+  let sequential = 0;
+  let positional = false;
+  for (const token of message.matchAll(/%(?:(\d+)\$)?([sd])|%%|%/g)) {
+    if (token[0] === "%%") continue;
+    if (!token[2]) throw new Error("Invalid app dictionary placeholder");
+    if (!token[1]) sequential += 1;
+    const position = token[1] ? Number(token[1]) : sequential;
+    positional ||= Boolean(token[1]);
+    if (positional && sequential || !Number.isInteger(position) || position < 1 || position > 64 || positions.has(position) && positions.get(position) !== token[2]) {
+      throw new Error("Invalid app dictionary placeholder position");
+    }
+    positions.set(position, token[2]);
+  }
+  if (Math.max(0, ...positions.keys()) !== positions.size) throw new Error("Missing app dictionary placeholder position");
+  return Array.from({ length: positions.size }, (_, index) => positions.get(index + 1)).join("");
+}
+function validateAppDictionaries(defaultLocale, files) {
+  const dictionaries = [...files].filter(([name]) => /^lang\/[^/]+\.json$/i.test(name));
+  if (!defaultLocale && !dictionaries.length) return;
+  if (!defaultLocale || !files.has(dictionaryPath(defaultLocale))) throw new Error("Missing default app dictionary");
+  if (dictionaries.length > maxDictionaries) throw new Error("Too many app dictionaries");
+  const reference = parseDictionary(dictionaryBytes(files.get(dictionaryPath(defaultLocale))));
+  const signatures = new Map([...reference].map(([
+    key,
+    text
+  ]) => [
+    key,
+    argumentTypeSignature(text)
+  ]));
+  let bytes = 0;
+  for (const [
+    name,
+    content
+  ] of dictionaries) {
+    const locale = appLocale(name.slice(5, -5));
+    if (!locale || dictionaryPath(locale) !== name) throw new Error("Use canonical locale names for app dictionaries");
+    bytes += content.byteLength;
+    if (bytes > maxDictionaryTotalBytes) throw new Error("App dictionaries exceed 1 MiB");
+    if (locale === defaultLocale) continue;
+    for (const [
+      key,
+      message
+    ] of parseDictionary(dictionaryBytes(content))) {
+      if (signatures.get(key) !== argumentTypeSignature(message)) {
+        throw new Error(`Invalid app dictionary key or placeholders: ${key}`);
+      }
+    }
+  }
+}
+
 // electron/appRateContract.ts
 var appRateScopes = ["notifications", "focused", "unfocused", "children"];
 var maxRateCount = 100;
@@ -126,7 +244,7 @@ function parseAppSqliteLimits(value) {
 function validAppSqlDatabaseName(value) {
   return typeof value === "string" && /^[a-z][a-z0-9_-]{0,62}$/.test(value);
 }
-var desktopPermissions = ["tray", "awake"];
+var desktopPermissions = ["tray", "awake", "content-shortcuts", "taskbar-icon", "taskbar-attention"];
 var databaseEngines = {
   postgres: { label: "PostgreSQL", port: 5432 },
   mysql: { label: "MySQL / MariaDB", port: 3306 },
@@ -142,28 +260,23 @@ function isDesktopPermission(value) {
   return desktopPermissions.some((permission) => permission === value);
 }
 function internetHostPattern(input) {
-  if (typeof input !== "string" || input.length > 255)
-    return;
+  if (typeof input !== "string" || input.length > 255) return void 0;
   const text = input.trim().toLowerCase();
   const wildcard = text.startsWith("*.");
   const suffix = (wildcard ? text.slice(2) : text).replace(/\.$/, "");
-  if (!suffix || /[\s\/*@?#%\\]/.test(suffix))
-    return;
+  if (!suffix || /[\s\/*@?#%\\]/.test(suffix)) return void 0;
   const ip6 = suffix.includes(":");
-  if (ip6 && (wildcard || !/^\[?[a-f0-9:.]+\]?$/.test(suffix) || suffix.startsWith("[") !== suffix.endsWith("]")))
-    return;
+  if (ip6 && (wildcard || !/^\[?[a-f0-9:.]+\]?$/.test(suffix) || suffix.startsWith("[") !== suffix.endsWith("]"))) return void 0;
   try {
     const host = new URL("http://" + (ip6 && !suffix.startsWith("[") ? "[" + suffix + "]" : suffix)).hostname;
-    if (ip6)
-      return host;
-    if (/^\d+(?:\.\d+){3}$/.test(host))
-      return !wildcard && suffix === host ? host : undefined;
+    if (ip6) return host;
+    if (/^\d+(?:\.\d+){3}$/.test(host)) return !wildcard && suffix === host ? host : void 0;
     if (host.length > 253 || !host.includes(".") || !host.split(".").every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) {
-      return;
+      return void 0;
     }
     return wildcard ? "*." + host : host;
   } catch {
-    return;
+    return void 0;
   }
 }
 var ALL_LOCAL_ORIGINS = "*";
@@ -206,7 +319,10 @@ var appCapabilities = [
   "notifications",
   "alerts",
   "background",
-  "internet"
+  "internet",
+  "timers",
+  "audio-playback",
+  "login"
 ];
 function validAppCapability(value) {
   return appCapabilities.some((capability) => capability === value);
@@ -255,6 +371,22 @@ function parseAppDatabaseRequest(value) {
   }
   return { engine, name, hostname, port, database, mode, local };
 }
+function parseAppWindowOptions(value, child) {
+  if (value === void 0) return;
+  if (!record(value) || !keys(value, ["frame", "width", "height", "placement", "resizable"])) {
+    throw new Error("Invalid app window options");
+  }
+  const { frame, width, height, placement, resizable } = value;
+  const dimension = (size, minimum) => size === void 0 || typeof size === "number" && Number.isInteger(size) && size >= minimum && size <= 4096;
+  if (frame !== void 0 && frame !== "native" && frame !== "none" || !dimension(width, 320) || !dimension(height, 200) || placement !== void 0 && placement !== "display-center" && !(child && placement === "owner-center") || resizable !== void 0 && typeof resizable !== "boolean") throw new Error("Invalid app window options");
+  return {
+    ...frame !== void 0 ? { frame } : {},
+    ...typeof width === "number" ? { width } : {},
+    ...typeof height === "number" ? { height } : {},
+    ...placement !== void 0 ? { placement } : {},
+    ...resizable !== void 0 ? { resizable } : {}
+  };
+}
 function parseManifest(value) {
   if (!record(value) || !keys(value, [
     "schemaVersion",
@@ -265,6 +397,7 @@ function parseManifest(value) {
     "coreApi",
     "capabilities",
     "requiredCapabilities",
+    "defaultLocale",
     "desktopPermissions",
     "protocolSchemes",
     "fileExtensions",
@@ -278,7 +411,9 @@ function parseManifest(value) {
     "databaseRequests",
     "rateRequests",
     "backend",
-    "background"
+    "background",
+    "timers",
+    "window"
   ]) || value.schemaVersion !== 1) throw new UnsupportedAppManifestError();
   const {
     id,
@@ -290,6 +425,10 @@ function parseManifest(value) {
     background
   } = value;
   if (!validAppId(id)) throw new Error("Invalid app ID");
+  const defaultLocale = appLocale(value.defaultLocale);
+  if (value.defaultLocale !== void 0 && (!defaultLocale || defaultLocale !== value.defaultLocale)) {
+    throw new Error("Invalid default app locale");
+  }
   if (!boundedText(name, 80) || !validAppVersion(version)) throw new Error("Invalid app name or version");
   if (typeof entry !== "string" || entry.length > 240 || isBackendPath(entry) || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.html$/.test(entry)) throw new Error("Invalid app entry");
   if (!record(coreApi) || !keys(coreApi, [
@@ -297,6 +436,7 @@ function parseManifest(value) {
     "max"
   ]) || typeof coreApi.min !== "number" || typeof coreApi.max !== "number" || !Number.isSafeInteger(coreApi.min) || !Number.isSafeInteger(coreApi.max) || coreApi.min < 1 || coreApi.max < coreApi.min) throw new Error("Invalid core API range");
   const capabilities = parseAppCapabilities(value.capabilities);
+  const window = parseAppWindowOptions(value.window, false);
   let rateRequests;
   if (value.rateRequests !== void 0) {
     const requested = value.rateRequests;
@@ -349,19 +489,25 @@ function parseManifest(value) {
     throw new Error("Invalid HTTP server addresses");
   }
   const origins = value.localNetworkOrigins;
-  if (origins !== undefined && (!Array.isArray(origins) || origins.length < 1 || origins.length > 16 || new Set(origins).size !== origins.length || origins.some((origin) => origin !== ALL_LOCAL_ORIGINS && (typeof origin !== "string" || localNetworkOrigin(origin) !== origin)))) {
+  if (origins !== void 0 && (!Array.isArray(origins) || origins.length < 1 || origins.length > 16 || new Set(origins).size !== origins.length || origins.some((origin) => origin !== ALL_LOCAL_ORIGINS && (typeof origin !== "string" || localNetworkOrigin(origin) !== origin)))) {
     throw new Error("Invalid local network origins");
   }
   const internetHosts = value.internetHosts;
-  if (internetHosts !== undefined && (!Array.isArray(internetHosts) || internetHosts.length < 1 || internetHosts.length > 32 || new Set(internetHosts).size !== internetHosts.length || internetHosts.some((host) => typeof host !== "string" || internetHostPattern(host) !== host))) {
+  if (internetHosts !== void 0 && (!Array.isArray(internetHosts) || internetHosts.length < 1 || internetHosts.length > 32 || new Set(internetHosts).size !== internetHosts.length || internetHosts.some((host) => typeof host !== "string" || internetHostPattern(host) !== host))) {
     throw new Error("Invalid internet host patterns");
   }
   let service;
   if (background !== void 0) {
-    if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || isBackendPath(background.entry) || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry) || typeof background.intervalMinutes !== "number" || !Number.isInteger(background.intervalMinutes) || background.intervalMinutes < 5 || background.intervalMinutes > 1440) throw new Error("Invalid background service");
-    service = { entry: background.entry, intervalMinutes: background.intervalMinutes };
+    if (!record(background) || !keys(background, ["entry", "intervalMinutes"]) || typeof background.entry !== "string" || background.entry.length > 240 || isBackendPath(background.entry) || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(background.entry)) throw new Error("Invalid background service");
+    const { entry: entry2, intervalMinutes } = background;
+    if (intervalMinutes !== void 0 && (typeof intervalMinutes !== "number" || !Number.isInteger(intervalMinutes) || intervalMinutes < 5 || intervalMinutes > 1440)) throw new Error("Invalid background service interval");
+    service = intervalMinutes === void 0 ? { entry: entry2 } : { entry: entry2, intervalMinutes };
   }
   if (Boolean(service) !== capabilities.includes("background")) throw new Error("Background service and capability must be declared together");
+  const timers = value.timers;
+  if (timers !== void 0 && (!record(timers) || !keys(timers, ["entry"]) || typeof timers.entry !== "string" || timers.entry.length > 240 || isBackendPath(timers.entry) || !/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.m?js$/.test(timers.entry))) throw new Error("Invalid timer module");
+  if (timers !== void 0 !== capabilities.includes("timers")) throw new Error("Timer module and capability must be declared together");
+  if (timers && service?.intervalMinutes !== void 0) throw new Error("Use one timer module");
   let node;
   if (value.backend !== void 0) {
     const backend = value.backend;
@@ -388,6 +534,7 @@ function parseManifest(value) {
       max: coreApi.max
     },
     capabilities,
+    ...defaultLocale ? { defaultLocale } : {},
     ...desktop ? { desktopPermissions: desktop } : {},
     ...protocolSchemes ? { protocolSchemes } : {},
     ...fileExtensions ? { fileExtensions } : {},
@@ -401,10 +548,42 @@ function parseManifest(value) {
     ...databases ? { databaseRequests: databases } : {},
     ...rateRequests ? { rateRequests } : {},
     ...node ? { backend: node } : {},
-    ...service ? { background: service } : {}
+    ...service ? { background: service } : {},
+    ...timers ? { timers: { entry: timers.entry } } : {},
+    ...window ? { window } : {}
   };
 }
 var dialogTags = new Set("blockquote br code div em h2 h3 li ol p pre span strong ul".split(" "));
+
+// scripts/author-json.ts
+function decodeAuthorJson(contents) {
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(contents));
+}
+function prettyAuthorJson(value) {
+  return Buffer.from(JSON.stringify(value, null, 2) + "\n");
+}
+function sortedKeys(values) {
+  return Object.fromEntries(Object.keys(values).sort().map((key) => [key, values[key]]));
+}
+function orderedManifest(manifest) {
+  return {
+    ...manifest,
+    ...manifest.fileTypeIcons ? { fileTypeIcons: sortedKeys(manifest.fileTypeIcons) } : {},
+    ...manifest.sqliteLimits?.databases ? {
+      sqliteLimits: { ...manifest.sqliteLimits, databases: sortedKeys(manifest.sqliteLimits.databases) }
+    } : {}
+  };
+}
+function formatManifest(contents) {
+  const value = decodeAuthorJson(contents);
+  const manifest = orderedManifest(parseManifest(value));
+  if (value && typeof value === "object" && "requiredCapabilities" in value) {
+    const { capabilities, ...fields } = manifest;
+    const { schemaVersion, id, name, version, entry, coreApi, ...optional } = fields;
+    return prettyAuthorJson({ schemaVersion, id, name, version, entry, coreApi, capabilities, requiredCapabilities: [], ...optional });
+  }
+  return prettyAuthorJson(manifest);
+}
 
 // electron/appPackage.ts
 import {
@@ -442,6 +621,11 @@ var contentTypes = {
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".ico": "image/x-icon",
+  ".wav": "audio/wav",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
   ".woff2": "font/woff2",
   ".woff": "font/woff"
 };
@@ -533,8 +717,10 @@ async function decodeAppPackage(bytes, expectedDigest) {
     names.add(lower);
     files.set(name, buffer);
   }
+  validateAppDictionaries(manifest.defaultLocale, files);
   if ((!manifest.backend?.server || manifest.backend.rendererOnly) && !files.has(manifest.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u0442\u043E\u0447\u043A\u0438 \u0432\u0445\u043E\u0434\u0430.");
   if (manifest.background && !files.has(manifest.background.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u043C\u043E\u0434\u0443\u043B\u044F \u0444\u043E\u043D\u043E\u0432\u043E\u0439 \u0441\u043B\u0443\u0436\u0431\u044B.");
+  if (manifest.timers && !files.has(manifest.timers.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u043C\u043E\u0434\u0443\u043B\u044F \u0442\u0430\u0439\u043C\u0435\u0440\u043E\u0432.");
   if (manifest.backend && !files.has(manifest.backend.entry)) throw new Error("\u0412 \u043F\u0430\u043A\u0435\u0442\u0435 \u043D\u0435\u0442 \u0442\u043E\u0447\u043A\u0438 \u0432\u0445\u043E\u0434\u0430 \u0431\u044D\u043A\u0435\u043D\u0434\u0430.");
   for (const filename of new Set(Object.values(manifest.fileTypeIcons ?? {}))) {
     const icon = files.get(filename);
@@ -569,9 +755,18 @@ var [
   command,
   root,
   keyName,
-  output
+  output,
+  ...extra
 ] = process.argv.slice(2);
 async function main() {
+  if (command === "format" && root && (!keyName || keyName === "--check") && !output && !extra.length) {
+    const original = await fs.readFile(root);
+    const formatted = formatManifest(original);
+    if (original.equals(formatted)) return;
+    if (keyName === "--check") throw new Error("Manifest is not formatted.");
+    await fs.writeFile(root, formatted);
+    return;
+  }
   if (command === "inspect" && root && !keyName) {
     const {
       manifest: manifest2,
@@ -599,7 +794,7 @@ async function main() {
     return;
   }
   if (command !== "build" || !root || !keyName || !output || path.extname(output) !== `.${APP_PACKAGE_EXTENSION}`) {
-    throw new Error("Usage: pack-app keygen <private.pem> | build <app-directory> <private.pem> <app.snapp> | inspect <app.snapp>");
+    throw new Error("Usage: pack-app keygen <private.pem> | build <app-directory> <private.pem> <app.snapp> | inspect <app.snapp> | format <snapp.json> [--check]");
   }
   const directory = await fs.realpath(root);
   const keyFile = await fs.realpath(keyName);
