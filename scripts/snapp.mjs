@@ -30,6 +30,7 @@ const groups = [
       ["export", "Export an invitation file", ["state.snapp-invites.json", "label", "recipient.snapp-invite"]],
       ["revoke", "Revoke an invitation for future encryption", ["state.snapp-invites.json", "label"]],
       ["encrypt", "Encrypt a signed release", ["state.snapp-invites.json", "app.snapp", "publisher.pem", "new-output-directory"]],
+      ["encrypt-listing", "Encrypt a signed release and its listing", ["state.snapp-invites.json", "app.snapp", "publisher.pem", "new-output-directory", "listing.json"]],
       ["decrypt", "Decrypt a release to a signed package", ["recipient.snapp-invite", "access.json", "output.snapp"]],
       ["upload", "Upload encrypted files to an existing GitHub Release", ["access.json", "owner/repo", "existing-tag"]],
     ],

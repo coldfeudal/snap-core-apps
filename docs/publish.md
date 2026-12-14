@@ -418,8 +418,36 @@ fresh content key, so remaining recipients can use their previous invitation
 files and the removed invitation cannot decrypt the new pair. Old assets
 already obtained by a recipient can still be opened and redistributed.
 
+### Include a localized listing
+
+For a Core build with invitation access format 2 support, use
+`snapp invite encrypt-listing STATE PACKAGE KEY OUTPUT LISTING`. `LISTING`
+is a JSON file such as:
+
+```json
+{
+  "name": { "default": "Timer", "ru": "Таймер" },
+  "description": { "default": "A desktop timer", "ru": "Таймер для рабочего стола" },
+  "image": "cover.png",
+  "screenshots": [
+    { "thumbnail": "preview.png", "image": "screenshot.png", "caption": "Main window" }
+  ]
+}
+```
+
+Only `name` and `description` are required. The default name matches
+`snapp.json`. Use plain values or objects with a `default` and BCP 47
+locale keys for the name, description, cover, screenshot list and captions.
+Paths are relative to the listing file. Use PNG files with a cover up to
+512 KiB and 1024 × 1024 px, up to six screenshots per locale, thumbnails up
+to 256 KiB and 640 × 480 px, and full images up to 3 MiB and 2560 × 1600 px.
+The encrypted access file is limited to 128 KiB. Upload from the generated
+directory using an opaque release tag. The upload includes the encrypted
+package, media and access file. Recipients using manual `decrypt` need only
+the access and package files.
+
 The access file exposes the publisher's verification key, opaque IDs and
-the number of active invitations. The title, real app ID and version are
+the number of active invitations. The title, real app ID, version and optional listing are
 inside authenticated encrypted metadata. Use opaque tags and release titles
 when those details should stay private. The hosting account and asset sizes
 are still visible to anyone who can view the release.
