@@ -141,6 +141,32 @@ function validDatabaseName(engine, value) {
 function isDesktopPermission(value) {
   return desktopPermissions.some((permission) => permission === value);
 }
+function internetHostPattern(input) {
+  if (typeof input !== "string" || input.length > 255)
+    return;
+  const text = input.trim().toLowerCase();
+  const wildcard = text.startsWith("*.");
+  const suffix = (wildcard ? text.slice(2) : text).replace(/\.$/, "");
+  if (!suffix || /[\s\/*@?#%\\]/.test(suffix))
+    return;
+  const ip6 = suffix.includes(":");
+  if (ip6 && (wildcard || !/^\[?[a-f0-9:.]+\]?$/.test(suffix) || suffix.startsWith("[") !== suffix.endsWith("]")))
+    return;
+  try {
+    const host = new URL("http://" + (ip6 && !suffix.startsWith("[") ? "[" + suffix + "]" : suffix)).hostname;
+    if (ip6)
+      return host;
+    if (/^\d+(?:\.\d+){3}$/.test(host))
+      return !wildcard && suffix === host ? host : undefined;
+    if (host.length > 253 || !host.includes(".") || !host.split(".").every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) {
+      return;
+    }
+    return wildcard ? "*." + host : host;
+  } catch {
+    return;
+  }
+}
+var ALL_LOCAL_ORIGINS = "*";
 function localNetworkAddress(url) {
   const host = url.hostname;
   if (host === "localhost") return "127.0.0.1";
@@ -245,6 +271,7 @@ function parseManifest(value) {
     "fileTypeIcons",
     "httpServerAddresses",
     "localNetworkOrigins",
+    "internetHosts",
     "storageBytes",
     "sqliteLimits",
     "filesystemRead",
@@ -322,8 +349,12 @@ function parseManifest(value) {
     throw new Error("Invalid HTTP server addresses");
   }
   const origins = value.localNetworkOrigins;
-  if (origins !== void 0 && (!Array.isArray(origins) || origins.length < 1 || origins.length > 16 || new Set(origins).size !== origins.length || origins.some((origin) => typeof origin !== "string" || localNetworkOrigin(origin) !== origin))) {
+  if (origins !== undefined && (!Array.isArray(origins) || origins.length < 1 || origins.length > 16 || new Set(origins).size !== origins.length || origins.some((origin) => origin !== ALL_LOCAL_ORIGINS && (typeof origin !== "string" || localNetworkOrigin(origin) !== origin)))) {
     throw new Error("Invalid local network origins");
+  }
+  const internetHosts = value.internetHosts;
+  if (internetHosts !== undefined && (!Array.isArray(internetHosts) || internetHosts.length < 1 || internetHosts.length > 32 || new Set(internetHosts).size !== internetHosts.length || internetHosts.some((host) => typeof host !== "string" || internetHostPattern(host) !== host))) {
+    throw new Error("Invalid internet host patterns");
   }
   let service;
   if (background !== void 0) {
@@ -363,6 +394,7 @@ function parseManifest(value) {
     ...fileTypeIcons ? { fileTypeIcons } : {},
     ...addresses ? { httpServerAddresses: addresses } : {},
     ...origins ? { localNetworkOrigins: origins } : {},
+    ...internetHosts ? { internetHosts } : {},
     ...storageBytes ? { storageBytes } : {},
     ...sqliteLimits ? { sqliteLimits } : {},
     ...value.filesystemRead ? { filesystemRead: true } : {},

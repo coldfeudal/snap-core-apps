@@ -258,9 +258,16 @@ secrets, private URLs and personal information from logs and repro code.
 For a pinned source, use
 `{"kind":"commit","repository":"example/timer","commit":"<40-character commit>","path":"dist/timer.snapp"}`.
 For HTTPS, use `{"kind":"external","url":"https://example.com/timer-1.0.0.snapp"}`.
-Use `localNetworkOrigins` and local `databaseRequests` in the package manifest
-to request LAN-only access. Public database profiles require the
-`internet` capability. Keep database credentials out of the manifest.
+Use `internetHosts` for specific public destinations, such as
+`["api.example.com", "*.assets.example.com", "1.1.1.1", "[2606:4700::1111]"]`.
+A wildcard covers the named domain and its subdomains. Request the `internet`
+capability if the app needs access to arbitrary internet destinations. Public
+database profiles require that capability.
+
+Use `localNetworkOrigins` for LAN destinations, such as
+`["http://127.0.0.1:8080"]`. Include `"*"` in that list to request a separate
+grant for the whole LAN. You may declare specific origins alongside it.
+Keep database credentials out of the manifest.
 
 On Windows, declare up to four custom extensions in `fileExtensions`, then
 optionally map an extension to a packaged PNG in `fileTypeIcons`, for example

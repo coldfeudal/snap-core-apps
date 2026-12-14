@@ -75,7 +75,7 @@ test("build, inspect and prepare a signed background package listing", async () 
   }
 });
 
-test("pack, submit and index LAN-only and required SSR manifests", async () => {
+test("pack, submit and index LAN-only, scoped network and required SSR manifests", async () => {
   const root = await mkdtemp(join(tmpdir(), "snap-lan-manifest-"));
   const git = (...args) => {
     const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
@@ -148,12 +148,18 @@ test("pack, submit and index LAN-only and required SSR manifests", async () => {
 
     const hybrid = {
       ...manifest, version: "1.1.0", rateRequests: { children: null },
+      localNetworkOrigins: ["*", ...manifest.localNetworkOrigins],
+      internetHosts: ["api.example.com", "*.assets.example.com", "1.1.1.1", "[2606:4700::1111]"],
       backend: { entry: "backend/server.mjs", server: "node-http" },
     };
     const updatedPackage = join(root, "hybrid.snapp");
     const stagedUpdate = join(root, "update");
     await mkdir(join(app, "backend"));
     await writeFile(join(app, hybrid.backend.entry), 'export default (_request, response) => response.end("LAN");');
+    for (const invalid of ["*", "https://example.com", "*.1.1.1.1", "API.EXAMPLE.COM", "api.example.com"]) {
+      await writeFile(manifestFile, JSON.stringify({ ...hybrid, internetHosts: [...hybrid.internetHosts, invalid] }));
+      command("pack-app.mjs", ["build", app, key, updatedPackage], /Invalid internet host patterns/);
+    }
     await writeFile(manifestFile, JSON.stringify(hybrid));
     command("pack-app.mjs", ["build", app, key, updatedPackage]);
     assert.equal(command("publish-app.mjs", ["prepare", updatedPackage, key, listing, stagedUpdate]), record);
@@ -162,13 +168,28 @@ test("pack, submit and index LAN-only and required SSR manifests", async () => {
     git("commit", "--quiet", "-m", "Submit signed required SSR update");
     const updatedHead = git("rev-parse", "HEAD");
     const updated = JSON.parse(runCatalog(["validate", head, updatedHead, "example"]));
-    const updatedEntry = JSON.parse(Buffer.from(updated.contents, "base64")).entry;
+    const updatedRecord = JSON.parse(Buffer.from(updated.contents, "base64"));
+    const updatedEntry = updatedRecord.entry;
     assert.equal(updatedEntry.runtime, "hybrid");
     assert.deepEqual(updatedEntry.installManifest, hybrid);
     const newOutput = join(root, "updated.catalog");
     runCatalog(["snapshot", updatedHead, "2", newOutput], signingKey);
-    const newPayload = (await readFile(newOutput)).subarray(64);
+    const newSnapshot = await readFile(newOutput);
+    const newPayload = newSnapshot.subarray(64);
     assert.equal(newPayload.subarray(0, 8).toString(), "SNAPCAT6");
+    assert.ok(verify(null, newPayload, createPublicKey(signingKey), newSnapshot.subarray(0, 64)));
+    assert.deepEqual(JSON.parse(gunzipSync(newPayload.subarray(8))).entries[0].installManifest, hybrid);
+
+    const invalidRecord = join(root, "invalid-record.json");
+    for (const overrides of [{ internetHosts: ["*"] }, { localNetworkOrigins: ["https://example.com"] }]) {
+      const invalid = { ...updatedEntry, installManifest: { ...updatedEntry.installManifest, ...overrides } };
+      await writeFile(invalidRecord, JSON.stringify({
+        entry: invalid,
+        key: updatedRecord.key,
+        signature: sign(null, Buffer.from("SNAP-CATALOG-PUBLISHER-1\0" + JSON.stringify(invalid)), signingKey).toString("base64"),
+      }));
+      command("catalog.mjs", ["format", invalidRecord], /Invalid (internet host patterns|local network origins)/);
+    }
 
     const icons = {
       ...hybrid, version: "1.2.0", fileExtensions: [".lan-document"],
@@ -329,8 +350,9 @@ test("prepare two signed releases and revoke one invitation for future builds", 
     assert.notEqual(payload.revision, previous.revision);
     assert.notEqual(payload.revision, payload.id);
     const reserved = join(root, "reserved-entry.json");
+    const reservedNamespace = "a".repeat(32);
     await writeFile(reserved, JSON.stringify({
-      ...outputs[0].record.entry, id: payload.id + "-timer", namespace: payload.id,
+      ...outputs[0].record.entry, id: reservedNamespace + "-timer", namespace: reservedNamespace,
     }));
     command("catalog.mjs", ["attest", reserved, key], /ID зарезервирован для приглашений/);
     assert.equal(payload.wraps.length, 1);
