@@ -31,7 +31,7 @@ jobs:
           git config remote.origin.partialclonefilter blob:none
           git fetch --no-tags --no-recurse-submodules --depth=1 --filter=blob:none origin refs/heads/main
           commit="$(git rev-parse FETCH_HEAD)"
-          tree="$(git ls-tree "$commit" -- entries revocations | git hash-object --stdin)"
+          tree="$(git ls-tree "$commit" -- entries revocations scripts/catalog.mjs | git hash-object --stdin)"
           if latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --include)"; then
             release="$(awk '{ sub(/\r$/, "") } body { print } NF == 0 { body = 1 }' <<<"$latest")"
             tag="$(jq -er '.tag_name' <<<"$release")"
@@ -49,9 +49,13 @@ jobs:
             exit 1
           fi
           git show "$commit:scripts/catalog.mjs" > "$RUNNER_TEMP/catalog.mjs"
-          git sparse-checkout set --cone entries
+          git sparse-checkout set --cone entries examples scripts
           git checkout --detach "$commit"
           printf 'commit=%s\ntree=%s\n' "$commit" "$tree" >>"$GITHUB_OUTPUT"
+
+      - name: Verify the trusted catalog and author tooling
+        if: steps.source.outputs.commit != ''
+        run: node --test scripts/author-tools.test.mjs
 
       - name: Generate the signed index from current catalog entries
         if: steps.source.outputs.commit != ''

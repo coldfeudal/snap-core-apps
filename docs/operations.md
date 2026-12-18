@@ -58,6 +58,9 @@ the stable release URL and the base64 DER Ed25519 public key as
 `SNAP_CATALOG_URL` and `SNAP_CATALOG_PUBLIC_KEY` for alternative feeds.
 `CATALOG_PUBLISH=true` enables automatic publication on the schedule.
 Maintainers can run it on demand.
+It republishes when the catalog records, moderation records or snapshot
+generator change. Before signing, it runs the author and submission checks
+against disposable Git repositories and fixture keys.
 
 The on-wire format is a 64-byte Ed25519 signature followed by the signed
 payload. The payload is an ASCII format marker followed by gzip-compressed

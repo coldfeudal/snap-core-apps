@@ -136,7 +136,7 @@ test("pack, submit and index LAN-only, scoped network and required SSR manifests
       source: { kind: "release", repository: "example/binaries", tag: "test", asset: "lan.snapp" },
     }));
 
-    git("init", "--quiet");
+    git("init", "--quiet", "--initial-branch=fixture-base");
     git("config", "user.name", "Catalog test");
     git("config", "user.email", "test@example.invalid");
     git("commit", "--quiet", "--allow-empty", "-m", "Catalog base");
@@ -304,6 +304,50 @@ test("pack, submit and index LAN-only, scoped network and required SSR manifests
       git("commit", "--quiet", "-m", "Submit signed update with invalid network declaration");
       runCatalog(["validate", acceptedHead, git("rev-parse", "HEAD"), "example"], undefined, error);
     }
+
+    const localizedManifest = { ...sqlite, version: "1.5.0" };
+    const localizedPackage = join(root, "localized.snapp");
+    const localizedUpdate = join(root, "localized-update");
+    const image = (path) => ({ repository: "example/binaries", commit: "a".repeat(40), path, digest: "b".repeat(64), bytes: 42 });
+    const screenshot = (name) => ({ thumbnail: image(`${name}-preview.png`), image: image(`${name}.png`) });
+    const localizedMetadata = {
+      ...JSON.parse(await readFile(listing, "utf8")),
+      name: { ru: "Пример локальной сети", default: localizedManifest.name, en: "LAN example" },
+      screenshots: [screenshot("second"), screenshot("first")],
+    };
+    await writeFile(manifestFile, JSON.stringify(localizedManifest));
+    command("pack-app.mjs", ["build", app, key, localizedPackage]);
+    await writeFile(listing, JSON.stringify(localizedMetadata));
+    assert.equal(command("publish-app.mjs", ["prepare", localizedPackage, key, listing, localizedUpdate]), record);
+    const localizedRecord = JSON.parse(await readFile(join(localizedUpdate, record), "utf8"));
+    const submit = async (value, message) => {
+      await writeFile(join(root, record), JSON.stringify(value, shuffleFields, "\t").replaceAll("\n", "\r\n"));
+      git("add", "--", record);
+      git("commit", "--quiet", "-m", message);
+      return git("rev-parse", "HEAD");
+    };
+    const localizedHead = await submit(localizedRecord, "Submit shuffled localized record with CRLF");
+    const formatted = JSON.parse(runCatalog(["validate", acceptedHead, localizedHead, "example"]));
+    const formattedBytes = Buffer.from(formatted.contents, "base64");
+    assert.deepEqual(formattedBytes, await readFile(join(localizedUpdate, record)));
+    const formattedEntry = JSON.parse(formattedBytes).entry;
+    assert.deepEqual(Object.keys(formattedEntry.name), ["default", "en", "ru"]);
+    assert.deepEqual(formattedEntry.screenshots.map(({ image }) => image.path), ["second.png", "first.png"]);
+    await writeFile(join(root, record), formattedBytes);
+    git("add", "--", record);
+    git("commit", "--quiet", "-m", "Apply trusted localized bytes");
+    const localizedAcceptedHead = git("rev-parse", "HEAD");
+    assert.deepEqual(JSON.parse(runCatalog(["validate", acceptedHead, localizedAcceptedHead, "example"])), formatted);
+    const localizedOutput = join(root, "localized.catalog");
+    runCatalog(["snapshot", localizedAcceptedHead, "6", localizedOutput], signingKey);
+    const localizedSnapshot = await readFile(localizedOutput);
+    const localizedPayload = localizedSnapshot.subarray(64);
+    assert.ok(verify(null, localizedPayload, createPublicKey(signingKey), localizedSnapshot.subarray(0, 64)));
+    assert.equal(localizedPayload.subarray(0, 9).toString(), "SNAPCAT11");
+    assert.deepEqual(JSON.parse(gunzipSync(localizedPayload.subarray(9))).entries[0], formattedEntry);
+    const tampered = { ...localizedRecord, entry: { ...formattedEntry, name: { ...formattedEntry.name, ru: "Подмена" } } };
+    const tamperedHead = await submit(tampered, "Submit changed translation with original signature");
+    runCatalog(["validate", acceptedHead, tamperedHead, "example"], undefined, /signature|подпись/i);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
