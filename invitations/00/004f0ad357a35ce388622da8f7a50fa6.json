@@ -4,16 +4,16 @@
     "record": {
       "id": "004f0ad357a35ce388622da8f7a50fa6",
       "publisher": "b28132c99e3782da48667b136ff5e1d8970b879c16f45020a567c5206005bd38",
-      "revision": 1,
+      "revision": 2,
       "access": {
         "repository": "coldfeudal/snapp-builds",
-        "tag": "9ccb0d6d574403da87b79e42b3a29a36",
-        "asset": "d3285889e64755abdfc9b727a840acb1.access.json",
-        "digest": "17787549e537cb56b45634cbd3e3ee8ff251835cd7088a26c956e234eed83203",
-        "bytes": 2353
+        "tag": "b9a4eb441486518b4368868606d8f782",
+        "asset": "8141cb4adf474f235079684ef3e02940.access.json",
+        "digest": "78456fb3537924778c9b2a7f22a7bd776aa7190b6e0878c20414993102e817b0",
+        "bytes": 2182
       }
     }
   },
   "key": "MCowBQYDK2VwAyEArKzYswSQQu37Hk4CCM4ALWMzX++bYoxguWt6fUzbk0g=",
-  "signature": "xzxCMdrMPIyDOWI8sQAIVmjA4siFn8DpNk7wnRVv59S3w2QIFHtG7GgRPoThwupPV4Ryj4lxfb2oTEofoFBjCg=="
+  "signature": "aSfrtmRcv4kvNMz018v4bVsyx3jA4v0Jqw48NOTF4T5jv0ZmkjDKwXql2iFUUyDK7Dsbsij6kC1cCrTaQSoTDA=="
 }
