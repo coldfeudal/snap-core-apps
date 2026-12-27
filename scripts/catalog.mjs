@@ -503,11 +503,13 @@ var repository = /^[a-z0-9][a-z0-9-]{0,38}\/(?!\.{1,2}$)[a-z0-9_.-]{1,100}$/i;
 var packagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.snapp$/i;
 var versionTag = /^[a-z0-9_-][a-z0-9._/-]{0,127}$/i;
 var imagePath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.png$/i;
+var iconPath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.(?:png|webp)$/i;
 var detailsPath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.json$/i;
 var fullCommit = /^[a-f0-9]{40}$/;
 var maxImageBytes = 512 * 1024;
-var MAX_CATALOG_SCHEMA = 11;
+var MAX_CATALOG_SCHEMA = 12;
 var CATALOG_LOCALE_SCHEMA = 11;
+var CATALOG_WEBP_SCHEMA = 12;
 var maxCatalogLocaleVariants = 32;
 var MAX_CATALOG_INVITATIONS = 4096;
 var MAX_INVITATION_ACCESS_BYTES = 128 * 1024;
@@ -711,7 +713,11 @@ function parseCatalogEntry(value, schema = MAX_CATALOG_SCHEMA) {
     bytes: row.bytes,
     source: parseSource(row.source),
     ...installManifest ? { installManifest } : {},
-    ...row.image === void 0 ? {} : { image: parseLocalized(row.image, schema, (value2) => parseFile(value2, imagePath, 33, maxImageBytes)) },
+    ...row.image === void 0 ? {} : { image: parseLocalized(
+      row.image,
+      schema,
+      (value2) => parseFile(value2, schema >= CATALOG_WEBP_SCHEMA ? iconPath : imagePath, 33, maxImageBytes)
+    ) },
     ...row.details === void 0 ? {} : { details: parseFile(row.details, detailsPath, 1, 64 * 1024) },
     ...row.screenshots === void 0 ? {} : {
       screenshots: parseLocalized(
@@ -990,7 +996,12 @@ function snapshotEntries(commit) {
   return files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
 }
 function signedSnapshot(entries, invitations, sequence, privateKey) {
-  const schema = entries.some((entry) => !isDeepStrictEqual(entry, localizeCatalogEntry(entry))) ? CATALOG_LOCALE_SCHEMA : invitations.length ? 10 : entries.some((entry) => entry.screenshots) ? 9 : entries.some((entry) => entry.installManifest?.sqliteLimits) ? 8 : entries.some((entry) => entry.installManifest?.fileTypeIcons) ? 7 : entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
+  const usesWebp = entries.some(({ image }) => {
+    if (!image) return false;
+    const files = "default" in image ? Object.values(image) : [image];
+    return files.some((file) => file.path.toLowerCase().endsWith(".webp"));
+  });
+  const schema = usesWebp ? CATALOG_WEBP_SCHEMA : entries.some((entry) => !isDeepStrictEqual(entry, localizeCatalogEntry(entry))) ? CATALOG_LOCALE_SCHEMA : invitations.length ? 10 : entries.some((entry) => entry.screenshots) ? 9 : entries.some((entry) => entry.installManifest?.sqliteLimits) ? 8 : entries.some((entry) => entry.installManifest?.fileTypeIcons) ? 7 : entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
   const index = {
     schema,
     sequence,
@@ -1081,7 +1092,10 @@ try {
     if (files.length > MAX_CATALOG_INVITATIONS) throw new Error("Catalog has too many invitation records.");
     const invitations = files.map((file) => readInvitation(commit, file).entry.record);
     const signedEntries = snapshotEntries(commit);
-    const entries = command === "snapshot-legacy" ? signedEntries.map((entry) => localizeCatalogEntry(entry)) : signedEntries;
+    const entries = command === "snapshot-legacy" ? signedEntries.map((entry) => {
+      const { image, ...listing } = localizeCatalogEntry(entry);
+      return image && !image.path.toLowerCase().endsWith(".webp") ? { ...listing, image } : listing;
+    }) : signedEntries;
     const privateKey = readFileSync(0);
     const sequence = Number(second);
     writeFileSync(third, signedSnapshot(entries, invitations, sequence, privateKey), { flag: "wx" });

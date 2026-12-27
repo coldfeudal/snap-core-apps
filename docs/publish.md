@@ -317,9 +317,9 @@ with the same version by preparing the original package and preserving every
 other listing field.
 
 An optional `image` object accepts `repository`, a pinned `commit`, the
-PNG `path`, SHA-256 `digest` and exact `bytes`. Host the image in GitHub.
-Use a PNG no larger than 512 KiB or 1024 × 1024 pixels. Core fetches it
-when a user opens the listing details.
+PNG or WebP `path`, SHA-256 `digest` and exact `bytes`. Host the image in GitHub.
+Use an icon no larger than 512 KiB or 1024 × 1024 pixels. Core fetches it
+independently of the app package. WebP icons require Snap Core 0.1.3 or later.
 
 An optional `details` object accepts the same reference fields with a
 `.json` path and a file limit of 64 KiB. Commit the file in your public

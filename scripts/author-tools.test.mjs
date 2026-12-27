@@ -348,6 +348,25 @@ test("pack, submit and index LAN-only, scoped network and required SSR manifests
     const tampered = { ...localizedRecord, entry: { ...formattedEntry, name: { ...formattedEntry.name, ru: "Подмена" } } };
     const tamperedHead = await submit(tampered, "Submit changed translation with original signature");
     runCatalog(["validate", acceptedHead, tamperedHead, "example"], undefined, /signature|подпись/i);
+
+    const webpUpdate = join(root, "webp-update");
+    const iconsByLocale = { default: image("icon.png"), ru: image("icon.webp") };
+    await writeFile(listing, JSON.stringify({ ...localizedMetadata, image: iconsByLocale }));
+    assert.equal(command("publish-app.mjs", ["prepare", localizedPackage, key, listing, webpUpdate]), record);
+    const webpRecord = JSON.parse(await readFile(join(webpUpdate, record), "utf8"));
+    const webpHead = await submit(webpRecord, "Submit localized WebP icon");
+    const verified = JSON.parse(runCatalog(["validate", acceptedHead, webpHead, "example"]));
+    assert.deepEqual(Buffer.from(verified.contents, "base64"), await readFile(join(webpUpdate, record)));
+    const webpOutput = join(root, "webp.catalog");
+    await writeFile(join(root, record), Buffer.from(verified.contents, "base64"));
+    git("add", "--", record);
+    git("commit", "--quiet", "-m", "Apply trusted WebP record formatting");
+    runCatalog(["snapshot", git("rev-parse", "HEAD"), "7", webpOutput], signingKey);
+    const webpSnapshot = await readFile(webpOutput);
+    const webpPayload = webpSnapshot.subarray(64);
+    assert.ok(verify(null, webpPayload, createPublicKey(signingKey), webpSnapshot.subarray(0, 64)));
+    assert.equal(webpPayload.subarray(0, 9).toString(), "SNAPCAT12");
+    assert.deepEqual(JSON.parse(gunzipSync(webpPayload.subarray(9))).entries[0].image, iconsByLocale);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
