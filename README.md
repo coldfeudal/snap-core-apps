@@ -14,6 +14,7 @@ and Node.js 22.12 or newer. With Git available, run `npm install -g github:coldf
 | --- | --- | --- |
 | New app | [First launch and signed install](docs/start.md) | `snapp init my-notes --id example-notes` |
 | Existing app | [Static, Vite, SSR and Node migration](docs/migrate.md) | `snapp init --existing --dry-run` |
+| Server-rendered app | [Fetch SSR runtime](docs/ssr.md) and [SvelteKit 2 setup](docs/migrate.md#server-rendering-on-windows) | Install Snap Core 0.1.4 or later |
 | Automate checks | [Project map and acceptance checks](docs/agent.md) | `snapp doctor dist --json` |
 | Use an API | [SDK reference](docs/sdk/v1.md) and [types](docs/sdk/v1.d.ts) | Search for the method on `window.snapApp` |
 

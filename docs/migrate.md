@@ -51,8 +51,9 @@ access and errors in the feature that needs the network.
 
 ## Server rendering on Windows
 
-Check that your Core build supports bundled Fetch SSR before shipping. The
-SDK version is a source snapshot and the latest public installer may lag it. Set
+Bundled Fetch SSR and the SvelteKit production adapter require Snap Core 0.1.4
+or later. See the [Fetch SSR runtime contract](ssr.md) for a minimal handler,
+request routing, permission checks, and testing. Set
 `fetchEntry: "server.mjs"` in the manifest and ship an HTML entry. The server
 module exports a default handler receiving a Web `Request` and returning a
 `Response`. Bundle its dependencies for Web APIs. Keep interactive SDK
@@ -80,8 +81,16 @@ Build as usual, then copy the manifest to `snap-output/` with
 action in the installed app.
 
 To call the SDK from Kit form actions, install `installSnapActions()` from
-`@coldfeudal/snap-app-sdk/client` in the client hook, use `use:enhance`, then
-read `event.platform.snap` in the installed action. The optional `snapDev()`
+`@coldfeudal/snap-app-sdk/client` in `src/hooks.client.js`:
+
+```js
+import { installSnapActions } from "@coldfeudal/snap-app-sdk/client";
+
+installSnapActions();
+```
+
+Use `use:enhance` on action forms and read `event.platform.snap` in the
+installed action. The optional `snapDev()`
 Vite plugin and `getSnap()` from the SDK's `/dev` export provide the development
 bridge. Add the plugin before the SvelteKit plugin. Keep the dev-only import
 outside the installed bundle. Node filesystem access and cookies are outside

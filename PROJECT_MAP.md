@@ -11,6 +11,7 @@
   - `migrate.md` — Static, SPA, Fetch and Node migration paths.
   - `agent.md` — Project entry points and automation checks.
   - `publish.md` — App authors' package and submission guide.
+  - `ssr.md` — Fetch SSR handler, request routing, permissions and verification.
   - `operations.md` — Maintainer guide for publishing signed indexes, sparse checkout and delisting.
   - `sdk/` — Versioned references and standalone type declarations generated from the Core app bridge.
     - `v1.d.ts`
