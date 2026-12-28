@@ -36,7 +36,7 @@ jobs:
             exit 1
           fi
 
-      - name: Validate one signed record from Git objects
+      - name: Validate and format one signed record from Git objects
         id: validate
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

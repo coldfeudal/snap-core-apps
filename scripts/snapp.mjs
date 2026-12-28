@@ -12,6 +12,7 @@ const groups = [
       ["keygen", "Create a publisher signing key", ["private.pem"]],
       ["build", "Build and sign a package", ["app-directory", "private.pem", "app.snapp"]],
       ["inspect", "Verify a package and show its metadata", ["app.snapp"]],
+      ["format", "Format a manifest", ["snapp.json"]],
     ],
   },
   {
@@ -29,6 +30,7 @@ const groups = [
       ["export", "Export an invitation file", ["state.snapp-invites.json", "label", "recipient.snapp-invite"]],
       ["revoke", "Revoke an invitation for future encryption", ["state.snapp-invites.json", "label"]],
       ["encrypt", "Encrypt a signed release", ["state.snapp-invites.json", "app.snapp", "publisher.pem", "new-output-directory"]],
+      ["encrypt-listing", "Encrypt a signed release and its listing", ["state.snapp-invites.json", "app.snapp", "publisher.pem", "new-output-directory", "listing.json"]],
       ["decrypt", "Decrypt a release to a signed package", ["recipient.snapp-invite", "access.json", "output.snapp"]],
       ["upload", "Upload encrypted files to an existing GitHub Release", ["access.json", "owner/repo", "existing-tag"]],
     ],
@@ -37,6 +39,7 @@ const groups = [
     name: "catalog", description: "Sign catalog entries and withdrawal requests", script: "catalog.mjs",
     operations: [
       ["attest", "Sign an entry and print its catalog record", ["entry.json", "publisher.pem"]],
+      ["format", "Format a signed catalog record", ["record.json"]],
       ["remove", "Sign a withdrawal for the currently published record", ["base-ref", "entry-path", "publisher.pem"]],
     ],
   },
@@ -62,7 +65,13 @@ for (const { name, description, script, operations } of groups) {
   for (const [command, summary, parameters] of operations) {
     const subcommand = group.command(command).description(summary);
     for (const parameter of parameters) subcommand.argument(`<${parameter}>`);
-    subcommand.action((...args) => run(script, command, args.slice(0, parameters.length)));
+    const format = command === "format";
+    if (format) subcommand.option("--check", "Check formatting without writing to the file");
+    subcommand.action((...args) => {
+      const inputs = args.slice(0, parameters.length);
+      if (format && args[parameters.length].check) inputs.push("--check");
+      run(script, command, inputs);
+    });
     menu.push({ name, script, command, summary, parameters });
   }
 }

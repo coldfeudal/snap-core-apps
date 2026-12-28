@@ -4,7 +4,7 @@
 - `.github/ISSUE_TEMPLATE/sdk-capability.yml` — SDK capability requests with behavior, workload and permission requirements.
 
 - `.github/workflows/`
-  - `submissions.yml` — Validates data-only pull requests and commits their verified records when enabled.
+  - `submissions.yml` — Validates data-only pull requests and commits their formatted, verified records when enabled.
   - `publish.yml` — Signs a snapshot from the current catalog and publishes it as a release asset.
 - `docs/`
   - `publish.md` — App authors' package and submission guide.

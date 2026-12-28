@@ -24,6 +24,14 @@ Run the standalone `node scripts/*.mjs` commands from a catalog checkout.
 They run without installing JavaScript dependencies. Release uploads require
 GitHub CLI.
 
+Use `snapp app format ./dist/snapp.json` or `snapp catalog format ./submission/record.json`
+to format a local file. Add `--check` to validate formatting without writing.
+The submission workflow formats accepted catalog records before committing them.
+It uses two-space indentation, LF line endings and the schema's field order.
+Array elements stay in submission order. If an older tool signed an unordered
+map inside a listing and its signature cannot survive formatting, prepare the
+listing again with the current CLI before submitting it.
+
 ## Run the example app locally
 
 Use a recent Snap Core build that includes the SDK services used by the
@@ -215,10 +223,17 @@ For a regression in the package itself, publish the fix as a higher app version.
 
 ## Request an SDK capability
 
-Open a [capability request](https://github.com/coldfeudal/snap-core-apps/issues/new?template=sdk-capability.yml)
-when the SDK lacks an operation or when an existing operation cannot support
-your app's workflow. Include enough detail for a maintainer to reproduce the
-gap and check the proposed behavior.
+Use the permission-scoped SDK for every operation it supports. For an
+unsupported operation, prototype the workflow first. A hybrid app can keep
+that part in an unrestricted Node backend with explicit user approval,
+while the renderer uses the permission-scoped SDK.
+
+Once the complete workflow is working and its requirements are clear, open
+one [capability request](https://github.com/coldfeudal/snap-core-apps/issues/new?template=sdk-capability.yml)
+for the related gaps in that workflow. After Snap Core adds the required
+operations, migrate to the SDK and remove the corresponding backend code.
+Include enough detail for a maintainer to reproduce the gap and check
+the proposed behavior.
 
 - Name the missing operation, the SDK and Core versions you tested, and the
   existing operations you tried.
@@ -243,10 +258,10 @@ secrets, private URLs and personal information from logs and repro code.
 1. Host the signed `.snapp` at a pinned GitHub commit, in a GitHub Release
    (a separate binaries repository is fine), or at an HTTPS endpoint using
    the default port. Snap Core asks the user before contacting a publisher site.
-2. Create an entry such as the one below. Get the publisher fingerprint,
-   hash and byte count with `node scripts/pack-app.mjs inspect timer.snapp`. Run
-   `node scripts/catalog.mjs attest entry.json publisher.pem`. Save stdout as
-   UTF-8 at the path printed on stderr.
+2. Prepare the signed entry with
+   `snapp release prepare timer.snapp publisher.pem listing.json .`. The
+   tool reads the signed manifest from the package and sets the runtime from
+   its backend declaration. It prints the entry path to commit.
 3. Fork [coldfeudal/snap-core-apps](https://github.com/coldfeudal/snap-core-apps).
    Create a branch in your fork from the catalog's current `main`, commit only
    that JSON file, and open a PR from your branch to
@@ -261,18 +276,9 @@ secrets, private URLs and personal information from logs and repro code.
 
 ```json
 {
-  "id": "example-timer",
-  "name": "Timer",
-  "version": "1.0.0",
-  "coreApi": {"min": 1, "max": 1},
-  "capabilities": ["notifications"],
   "namespace": "example",
   "description": "A desktop timer",
   "tags": ["timer"],
-  "runtime": "sandbox",
-  "publisher": "<SHA-256 of the DER public key>",
-  "digest": "<SHA-256 of the .snapp file>",
-  "bytes": 4821,
   "source": {"kind": "release", "repository": "example/timer-releases", "tag": "v1.0.0", "asset": "timer.snapp"}
 }
 ```
@@ -280,13 +286,68 @@ secrets, private URLs and personal information from logs and repro code.
 For a pinned source, use
 `{"kind":"commit","repository":"example/timer","commit":"<40-character commit>","path":"dist/timer.snapp"}`.
 For HTTPS, use `{"kind":"external","url":"https://example.com/timer-1.0.0.snapp"}`.
-The listing and package must agree on ID, title, version, publisher,
-compatibility, capabilities, byte count and hash.
+
+### Localize a public listing
+
+The listing can provide a locale map for `name`, `description`, `image`,
+`screenshots` and individual screenshot captions. Each map requires
+`default`. Add up to 32 canonical BCP 47 tags such as `ru` or `pt-BR`.
+Core tries the exact language tag, then less specific tags, then `default`.
+You can write `default` in any language and omit its matching tag.
+
+```json
+{
+  "name": {"default": "Temporizador", "en": "Timer"},
+  "description": {"default": "Un temporizador de escritorio", "en": "A desktop timer"}
+}
+```
+
+Add these fields to `listing.json` alongside the namespace, tags and package
+source. The default name must match the signed package manifest. With no
+`name` field, the author tool uses the manifest's name. Each image variant
+uses the ordinary pinned GitHub image reference. Each gallery variant keeps
+its own screenshot order. Localized entries require Core with schema 11 support.
+
+### Additional listing and manifest options
+
+Use `internetHosts` for specific public destinations, such as
+`["api.example.com", "*.assets.example.com", "1.1.1.1", "[2606:4700::1111]"]`.
+A wildcard covers the named domain and its subdomains. Request the `internet`
+capability if the app needs access to arbitrary internet destinations. Public
+database profiles require that capability.
+
+Use `localNetworkOrigins` for LAN destinations, such as
+`["http://127.0.0.1:8080"]`. Include `"*"` in that list to request a separate
+grant for the whole LAN. You may declare specific origins alongside it.
+Keep database credentials out of the manifest.
+
+On Windows, declare up to four custom extensions in `fileExtensions`, then
+optionally map an extension to a packaged PNG in `fileTypeIcons`, for example
+`{".project-doc": "icons/document.png"}`. Use a case-sensitive package-relative
+path. PNGs are limited to 512 KiB and 1024 × 1024 pixels. Core applies the icon
+when the app requests and receives the matching Windows association. A catalog
+containing this field uses schema 7.
+
+An app can suggest local SQLite quotas in `sqliteLimits`, with a shared
+`total` and an optional `databases` map keyed by the SDK database name.
+Use byte counts between 4,096 and 128,000,000. A `null` value for a named
+database asks to remove its individual limit. Users decide at installation
+and can change the quotas later. SQLite files still share the private storage
+budget with the app's record data. Catalog entries using this field need a
+Core version that supports schema 8.
+
+`snapp release prepare` copies the verified package manifest into the
+publisher-signed record as `installManifest`. Snap Core can then show the
+package's permission requests before downloading it. The catalog binds the
+manifest to the exact package hash, and Core checks both before installing.
+For an existing listing, the registered publisher can add this field once
+with the same version by preparing the original package and preserving every
+other listing field.
 
 An optional `image` object accepts `repository`, a pinned `commit`, the
-PNG `path`, SHA-256 `digest` and exact `bytes`. Host the image in GitHub.
-Use a PNG no larger than 512 KiB or 1024 × 1024 pixels. Core fetches it
-when a user opens the listing details.
+PNG or WebP `path`, SHA-256 `digest` and exact `bytes`. Host the image in GitHub.
+Use an icon no larger than 512 KiB or 1024 × 1024 pixels. Core fetches it
+independently of the app package. WebP icons require Snap Core 0.1.3 or later.
 
 An optional `details` object accepts the same reference fields with a
 `.json` path and a file limit of 64 KiB. Commit the file in your public
@@ -339,6 +400,10 @@ signed catalog is published. Installed copies remain available.
 
 ## Publisher recovery and ownership
 
+Public app IDs start with the publisher namespace and a hyphen. The catalog
+reserves 32 lowercase hexadecimal characters, alone or followed by a hyphen,
+for invitation routing.
+
 The app ID is bound to the publisher namespace and signing key. Recover a
 lost signing key from backup or recover access to the publisher account
 through GitHub before submitting updates. A team can keep the app ID during
@@ -386,7 +451,9 @@ node scripts/invite-app.mjs encrypt ../private/timer.snapp-invites.json ../timer
 
 Create the private directory outside the checkout and keep it accessible
 only to the publisher. Back up the local state and signing key. The state
-contains the active invitation secrets. Send each invitation file privately
+contains the stable routing ID and active invitation secrets. Reuse it for
+every release of the same app. Starting a new state file creates a different
+routing ID. Send each invitation file privately
 to its recipient. The release output holds two files with opaque filenames.
 Upload those files to an existing GitHub Release in your binaries repository
 with `upload`, or upload them together to your own HTTPS host.
@@ -403,8 +470,36 @@ fresh content key, so remaining recipients can use their previous invitation
 files and the removed invitation cannot decrypt the new pair. Old assets
 already obtained by a recipient can still be opened and redistributed.
 
+### Include a localized listing
+
+For a Core build with invitation access format 2 support, use
+`snapp invite encrypt-listing STATE PACKAGE KEY OUTPUT LISTING`. `LISTING`
+is a JSON file such as:
+
+```json
+{
+  "name": { "default": "Timer", "ru": "Таймер" },
+  "description": { "default": "A desktop timer", "ru": "Таймер для рабочего стола" },
+  "image": "cover.png",
+  "screenshots": [
+    { "thumbnail": "preview.png", "image": "screenshot.png", "caption": "Main window" }
+  ]
+}
+```
+
+Only `name` and `description` are required. The default name matches
+`snapp.json`. Use plain values or objects with a `default` and BCP 47
+locale keys for the name, description, cover, screenshot list and captions.
+Paths are relative to the listing file. Use PNG files with a cover up to
+512 KiB and 1024 × 1024 px, up to six screenshots per locale, thumbnails up
+to 256 KiB and 640 × 480 px, and full images up to 3 MiB and 2560 × 1600 px.
+The encrypted access file is limited to 128 KiB. Upload from the generated
+directory using an opaque release tag. The upload includes the encrypted
+package, media and access file. Recipients using manual `decrypt` need only
+the access and package files.
+
 The access file exposes the publisher's verification key, opaque IDs and
-the number of active invitations. The title, real app ID and version are
+the number of active invitations. The title, real app ID, version and optional listing are
 inside authenticated encrypted metadata. Use opaque tags and release titles
 when those details should stay private. The hosting account and asset sizes
 are still visible to anyone who can view the release.

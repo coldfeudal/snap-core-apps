@@ -1,0 +1,13 @@
+{
+  "entry": {
+    "namespace": "coldfeudal",
+    "record": {
+      "id": "004f0ad357a35ce388622da8f7a50fa6",
+      "publisher": "b28132c99e3782da48667b136ff5e1d8970b879c16f45020a567c5206005bd38",
+      "revision": 3,
+      "access": null
+    }
+  },
+  "key": "MCowBQYDK2VwAyEArKzYswSQQu37Hk4CCM4ALWMzX++bYoxguWt6fUzbk0g=",
+  "signature": "zmb5++eAWaUJlmBE3Eo4IYT3BHkSo9w5AWpGLd2OqdvWGGmLPQ+8EXgFJwirNo1tuGVt5OABnbE5XRJ/lpvyDQ=="
+}
