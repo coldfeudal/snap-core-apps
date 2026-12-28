@@ -7,15 +7,18 @@
   - `submissions.yml` — Validates data-only pull requests and commits their formatted, verified records when enabled.
   - `publish.yml` — Signs a snapshot from the current catalog and publishes it as a release asset.
 - `docs/`
+  - `start.md` — Offline starter, first launch and signing.
+  - `migrate.md` — Static, SPA, Fetch and Node migration paths.
+  - `agent.md` — Project entry points and automation checks.
   - `publish.md` — App authors' package and submission guide.
   - `operations.md` — Maintainer guide for publishing signed indexes, sparse checkout and delisting.
   - `sdk/` — Versioned references and standalone type declarations generated from the Core app bridge.
     - `v1.d.ts`
     - `v1.md`
-    - `v1-package/` — Installable API 1 types and opt-in window augmentation.
-      - `index.d.ts`
-      - `package.json`
-      - `window.d.ts`
+    - `v1-package/` — Installable SDK and build adapters.
+      - `index.d.ts`, `package.json`, `window.d.ts` — API and global types.
+      - `appBackendProtocol.d.ts`, `appBackendSDKContract.d.ts`, `appBackendSDKNode.d.ts`, `appBackendSDKRenderer.d.ts`, `backend.js`, `renderer.js` — Hybrid SDK.
+      - `dev.js`, `dev.d.ts`, `client.js`, `client.d.ts`, `sveltekit.js`, `sveltekit.d.ts`, `frameworkWire.mjs` — Dev middleware, client actions and build adapter.
 - `entries/<prefix>/<sha256>.json` — Signed records grouped by the first byte of the app ID hash.
 - `revocations/<sha256>.json` — Maintainer-controlled delisting markers.
 - `examples/sdk-example/` — Installable SDK example with regular usage and load scenarios.
@@ -29,6 +32,9 @@
 - `scripts/publish-app.mjs` — Prepares signed catalog records from verified packages and uploads public release assets.
 - `scripts/invite-app.mjs` — Manages local invitations and encrypts, decrypts and uploads invitation-only release assets.
 - `scripts/author-tools.test.mjs` — Isolated publisher preparation, rotation and tamper checks.
+- `scripts/init.mjs` — New and existing project setup.
+- `scripts/starter/` — Generated `snapp.json`, `app.js` and `index.html`.
+- `scripts/project.test.mjs` — Starter, migration and preflight checks.
 - `scripts/snapp.mjs` — Installable author command and interactive menu over the standalone scripts.
 - `package.json`, `package-lock.json` — Author command, npm scripts and pinned CLI dependency.
 - `.gitignore` — Excludes private keys, local packages and generated indexes.

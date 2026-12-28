@@ -5,7 +5,21 @@ host their signed packages and submit a listing from a fork. Snap Core
 downloads a [signed catalog index](https://github.com/coldfeudal/snap-core-apps/releases/latest)
 to discover apps.
 
-- [Build an app](docs/publish.md)
+## Develop an app
+
+Use the [Snap Core installer](https://github.com/coldfeudal/snap-core-releases/releases/latest)
+and Node.js 22.12 or newer. With Git available, run `npm install -g github:coldfeudal/snap-core-apps`.
+
+| Goal | Start here | First command |
+| --- | --- | --- |
+| New app | [First launch and signed install](docs/start.md) | `snapp init my-notes --id example-notes` |
+| Existing app | [Static, Vite, SSR and Node migration](docs/migrate.md) | `snapp init --existing --dry-run` |
+| Automate checks | [Project map and acceptance checks](docs/agent.md) | `snapp doctor dist --json` |
+| Use an API | [SDK reference](docs/sdk/v1.md) and [types](docs/sdk/v1.d.ts) | Search for the method on `window.snapApp` |
+
+## Distribute and maintain
+
+- [Build and sign a package](docs/publish.md)
 - [Run the example app locally](docs/publish.md#run-the-example-app-locally)
 - [Submit or update a listing](docs/publish.md#publish-a-listing)
 - [Run a workspace and test signed updates](docs/publish.md#run-a-development-workspace)

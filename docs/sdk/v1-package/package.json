@@ -1,6 +1,6 @@
 {
   "name": "@coldfeudal/snap-app-sdk",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "types": "./index.d.ts",
@@ -10,10 +10,43 @@
     },
     "./window": {
       "types": "./window.d.ts"
+    },
+    "./dev": {
+      "types": "./dev.d.ts",
+      "default": "./dev.js"
+    },
+    "./client": {
+      "types": "./client.d.ts",
+      "default": "./client.js"
+    },
+    "./sveltekit": {
+      "types": "./sveltekit.d.ts",
+      "default": "./sveltekit.js"
+    },
+    "./renderer": {
+      "types": "./appBackendSDKRenderer.d.ts",
+      "default": "./renderer.js"
+    },
+    "./backend": {
+      "types": "./appBackendSDKNode.d.ts",
+      "default": "./backend.js"
     }
   },
   "files": [
+    "sveltekit.js",
+    "sveltekit.d.ts",
+    "frameworkWire.mjs",
+    "dev.js",
+    "dev.d.ts",
+    "client.js",
+    "client.d.ts",
     "index.d.ts",
-    "window.d.ts"
+    "window.d.ts",
+    "appBackendProtocol.d.ts",
+    "appBackendSDKContract.d.ts",
+    "appBackendSDKRenderer.d.ts",
+    "appBackendSDKNode.d.ts",
+    "renderer.js",
+    "backend.js"
   ]
 }

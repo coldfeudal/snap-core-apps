@@ -1,5 +1,7 @@
 # Build and publish a Snap Core app
 
+[Create an app](start.md) · [Port a project](migrate.md) · [Automation checklist](agent.md)
+
 ## Author CLI
 
 With Node.js 22.12 or later, install the `snapp` command directly from the
@@ -45,9 +47,9 @@ node scripts/pack-app.mjs build examples/sdk-example ../publisher.pem ../sdk-exa
 node scripts/pack-app.mjs inspect ../sdk-example.snapp
 ```
 
-In Snap Core, open **Установить из файла**, choose `sdk-example.snapp`,
+In Snap Core, open **Catalog → From file**, choose `sdk-example.snapp`,
 review the requested permissions, then open the installed app. Start with
-**Примеры использования** to request a grant, send one notification, show a
+**Usage examples** to request a grant, send one notification, show a
 dialog, or open a dropdown. Try the notification with its grant enabled and
 revoked to see how the app handles both results.
 
@@ -56,7 +58,7 @@ notification requests and ten concurrent dropdown requests. Some scenarios
 require an installed app, separate approval in Core, a configured PostgreSQL
 profile, or a test network endpoint. Start the optional background service
 from the installed app's settings. It sends one notification per wake by
-default. Enable **Включить фоновую нагрузку** in the app to test a burst on
+default. Enable **Enable background load** in the app to test a burst on
 the next wake, then disable it after testing.
 
 Production apps should request access when needed, cap concurrent operations,
@@ -71,7 +73,7 @@ The app root contains `snapp.json`, the entry HTML file and bundled assets.
 Use separate files for scripts and styles and bundle dependencies to local
 assets. API 1 runs the app in a sandboxed web window with its own origin.
 Scripts can call the [App API 1 reference](sdk/v1.md) through
-`window.snapApp`. Install the [type-only package](sdk/v1-package/) from a
+`window.snapApp`. Install the [SDK package](sdk/v1-package/) from a
 local catalog checkout with `npm install -D <catalog-checkout>/docs/sdk/v1-package`.
 Add `import type {} from "@coldfeudal/snap-app-sdk/window"` in a declaration
 file included in the app project to opt in to the window types. You can also
@@ -119,6 +121,8 @@ request under the global **Ask** rule.
 
 Use optional `protocolSchemes` and `fileExtensions` arrays to request Windows
 handlers during installation. Each array accepts up to four exact names.
+Use app-specific names. Core and the packer reserve the bundled IANA schemes,
+Core's internal names and Windows and Chromium prefixes.
 For example, use `"protocolSchemes": ["my-app-links"]` and
 `"fileExtensions": [".my-app-data"]`. After the user approves a name,
 the app still requests it from its main window through the SDK. Core
@@ -152,26 +156,25 @@ internet capabilities.
 
 ### Run a development workspace
 
-In Core, open **Настройки → Разработка приложения** and enable developer
+In Core, open **Settings → App development** and enable developer
 mode. Choose one of these setups:
 
-- **Local HTML.** Select the entry file, such as `examples/sdk-example/index.html`.
+- **Choose HTML.** Select the entry file, such as `examples/sdk-example/index.html`.
   Core serves relative assets from the containing directory and uses the
   app identity and capabilities from a sibling `snapp.json` when present.
   An empty watch list watches the selected entry and JS, MJS and CSS files.
   Add relative patterns such as `assets/**/*.js` to replace the defaults.
   Core groups matching writes and reloads the app window.
-- **Site.** Enter the exact page URL. HTTP is available on localhost
+- **Website.** Enter the exact page URL. HTTP is available on localhost
   and loopback IPs. For a hosted site, use HTTPS and a valid certificate.
   Serve assets from the same origin. For Vite, run
   `npm run dev -- --host 127.0.0.1` if your dev script starts Vite, and
   enter the URL it prints. Keep HMR on the same host and port as the page.
 
-Start the workspace from settings. It uses the sandbox and SDK, with automatic
-temporary grants for declared notifications and alerts. A standalone HTML file
-without a manifest, or a site, gets a separate development identity and these two
-capabilities. For grant and
-revocation tests, use a regular installation. The installed copy can run
+For a site with declared permissions, select its HTML file first and enable
+**Use snapp.json from the selected HTML file's folder**. Start the workspace.
+Standalone pages get a development identity with notifications and alerts.
+For grant and revocation tests, use a regular installation. The installed copy can run
 alongside the workspace with the same ID and has separate data and grants.
 The workspace retains SDK data when reopened with the same file or site origin.
 Restart it after changing `snapp.json`. Closing it releases its windows and
@@ -183,7 +186,7 @@ Build your web assets into a directory containing `snapp.json` and its HTML
 entry. Use the same signing key and app ID for each version, and increase the
 numeric version whenever you package changed files. Build and verify it with
 `snapp app build ./dist ../publisher.pem ../timer.snapp` and
-`snapp app inspect ../timer.snapp`, then install through **Установить из файла**.
+`snapp app inspect ../timer.snapp`, then install through **Catalog → From file**.
 The same package and permission review are used for locally installed updates.
 
 ### Test signed updates on a development channel
@@ -204,9 +207,9 @@ node -e "const fs = require('node:fs'); const crypto = require('node:crypto'); c
 
 Generate the index key once. Use the printed base64 public key and the
 `publisher` fingerprint from `snapp app inspect` in
-**Настройки → Разработка приложения → Канал обновлений для разработки**.
-Enter the app ID and HTTPS index URL. Save, select **Проверить обновления**
-to download, and select **Запустить dev-сборку**. Automatic checks are opt-in
+**Settings → App development → Development update channel**.
+Enter the app ID and HTTPS index URL. Save, select **Check for updates**
+to download, and select **Run development build**. Automatic checks are opt-in
 and run at launch and hourly while that development package is open. An update
 is used on the next launch. The channel keeps its own package and SDK data
 alongside the workspace and normal installations.
@@ -437,7 +440,7 @@ the same app ID, publisher key and catalog record path.
 ## Test encrypted invitations
 
 The invitation CLI works with Node.js 22.12 or later and uses the signed
-`.snapp` from the packer. This workflow installs via **Установить из файла**
+`.snapp` from the packer. This workflow installs via **Catalog → From file**
 after the recipient decrypts the package locally. It covers the author
 workflow while catalog discovery, automatic encrypted updates and
 `snapp://` imports are planned in Core.
@@ -478,8 +481,8 @@ is a JSON file such as:
 
 ```json
 {
-  "name": { "default": "Timer", "ru": "Таймер" },
-  "description": { "default": "A desktop timer", "ru": "Таймер для рабочего стола" },
+  "name": { "default": "Timer", "en-GB": "Timer" },
+  "description": { "default": "A desktop timer", "en-GB": "A desktop timer" },
   "image": "cover.png",
   "screenshots": [
     { "thumbnail": "preview.png", "image": "screenshot.png", "caption": "Main window" }

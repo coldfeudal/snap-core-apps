@@ -1012,6 +1012,22 @@ var [
   ...extra
 ] = process.argv.slice(2);
 async function main() {
+  if (command === "doctor" && root && (!keyName || keyName === "--json") && !output && !extra.length) {
+    const directory2 = await fs.realpath(root);
+    const input2 = await collectApp(directory2, true);
+    const { privateKey } = generateKeyPairSync("ed25519");
+    const { manifest } = await decodeAppPackage(encodeAppPackage(input2, privateKey));
+    const warnings = [];
+    if (manifest.id === "snap-starter") warnings.push("Choose your own app ID before distributing this app.");
+    const runtime = manifest.fetchEntry ? "fetch" : manifest.backend ? "node" : "web";
+    const result = { ok: true, directory: directory2, id: manifest.id, runtime, files: input2.files.length, warnings };
+    if (keyName === "--json") console.log(JSON.stringify(result));
+    else {
+      console.log(`OK: ${manifest.id} (${runtime}, ${input2.files.length} files). Ready to sign.`);
+      for (const warning of warnings) console.warn(warning);
+    }
+    return;
+  }
   if (command === "format" && root && (!keyName || keyName === "--check") && !output && !extra.length) {
     const original = await fs.readFile(root);
     const formatted = formatManifest(original);
@@ -1022,13 +1038,13 @@ async function main() {
   }
   if (command === "inspect" && root && !keyName) {
     const {
-      manifest: manifest2,
+      manifest,
       publisher,
       digest
     } = await readAppPackage(root);
     const { size } = await fs.stat(root);
     console.log(JSON.stringify({
-      manifest: manifest2,
+      manifest,
       publisher,
       digest,
       bytes: size
@@ -1047,19 +1063,38 @@ async function main() {
     return;
   }
   if (command !== "build" || !root || !keyName || !output || path.extname(output) !== `.${APP_PACKAGE_EXTENSION}`) {
-    throw new Error("Usage: pack-app keygen <private.pem> | build <app-directory> <private.pem> <app.snapp> | inspect <app.snapp> | format <snapp.json> [--check]");
+    throw new Error("Usage: pack-app doctor <app-directory> [--json] | keygen <private.pem> | build <app-directory> <private.pem> <app.snapp> | inspect <app.snapp> | format <snapp.json> [--check]");
   }
   const directory = await fs.realpath(root);
   const keyFile = await fs.realpath(keyName);
   const keyRelative = path.relative(directory, keyFile);
   if (!keyRelative.startsWith(`..${path.sep}`) && !path.isAbsolute(keyRelative)) throw new Error("Keep the signing key outside the app directory");
+  const input = await collectApp(directory);
+  const key = createPrivateKey(await fs.readFile(keyFile));
+  await fs.writeFile(output, encodeAppPackage(input, key), { flag: "wx" });
+  try {
+    await readAppPackage(output);
+  } catch (error) {
+    await fs.unlink(output);
+    throw error;
+  }
+}
+async function collectApp(directory, diagnose = false) {
   const manifests = (await fs.readdir(directory)).filter((name) => name === "snapp.json" || name === "snap.json");
   if (manifests.length > 1) throw new Error("Keep only snapp.json in the app directory");
   const [manifestName] = manifests;
   if (!manifestName) throw new Error("Expected a snapp.json manifest");
   const manifestFile = path.join(directory, manifestName);
   if (!(await fs.lstat(manifestFile)).isFile()) throw new Error("Expected a regular manifest file");
-  const manifest = parseManifest(JSON.parse(await fs.readFile(manifestFile, "utf8")));
+  const rawManifest = await fs.readFile(manifestFile, "utf8");
+  let manifest;
+  try {
+    manifest = parseManifest(JSON.parse(rawManifest));
+  } catch (error) {
+    if (!diagnose) throw error;
+    const detail = error instanceof UnsupportedAppManifestError ? "Unsupported manifest schema. Check field names and update snapp." : error instanceof Error ? error.message : "Invalid manifest.";
+    throw new AuthorCheckError("manifest", manifestName, detail);
+  }
   const files = [];
   let bytes = 0;
   async function collect(parent) {
@@ -1069,7 +1104,10 @@ async function main() {
       if (!validPackagePath(name)) throw new Error(`Invalid package path: ${name}`);
       if (entry.isDirectory()) await collect(name);
       else {
-        if (!entry.isFile() || !allowedPackageFile(name, manifest) || files.length >= 2048) throw new Error(`Unsupported file: ${name}`);
+        if (!entry.isFile() || !allowedPackageFile(name, manifest) || files.length >= 2048) {
+          if (diagnose) throw new AuthorCheckError("package-file", name, `Unsupported file: ${name}`);
+          throw new Error(`Unsupported file: ${name}`);
+        }
         const file = path.join(directory, name);
         const { size } = await fs.stat(file);
         bytes += size;
@@ -1082,19 +1120,39 @@ async function main() {
     }
   }
   await collect("");
-  const key = createPrivateKey(await fs.readFile(keyFile));
-  await fs.writeFile(output, encodeAppPackage({
-    manifest,
-    files
-  }, key), { flag: "wx" });
-  try {
-    await readAppPackage(output);
-  } catch (error) {
-    await fs.unlink(output);
-    throw error;
+  if (diagnose) {
+    const html = manifest.backend?.server && !manifest.backend.rendererOnly ? void 0 : manifest.entry;
+    const entries = [html, manifest.fetchEntry, manifest.backend?.entry, manifest.background?.entry, manifest.timers?.entry];
+    for (const entry of entries) {
+      if (entry && !files.some(([name]) => name === entry)) {
+        throw new AuthorCheckError("missing-entry", entry, `Missing entry file: ${entry}`);
+      }
+    }
   }
+  return { manifest, files };
 }
+var AuthorCheckError = class extends Error {
+  constructor(code, file, message) {
+    super(message);
+    this.code = code;
+    this.file = file;
+  }
+  code;
+  file;
+};
 await main().catch((error) => {
-  console.error(error instanceof Error ? error.message : "Package creation failed");
+  let message = error instanceof Error ? error.message : "Package creation failed";
+  if (command === "doctor") {
+    const code = error instanceof AuthorCheckError ? error.code : error instanceof AppPackageValidationError ? error.key : "invalid-input";
+    if (error instanceof AppPackageValidationError && /[А-Яа-я]/.test(message)) {
+      message = error.key.replace("package.failure.", "Invalid package: ");
+    }
+    const hint = code === "manifest" || message.includes("manifest") ? "Check snapp.json in the output directory and run snapp app format <manifest> --check." : "Rebuild the output directory. Check entry paths, bundled assets and the declared API range.";
+    const file = error instanceof AuthorCheckError ? error.file : void 0;
+    const report = { ok: false, directory: path.resolve(root || "."), code, file, message, hint };
+    if (keyName === "--json") console.log(JSON.stringify(report));
+    else console.error(`${report.directory}: ${message}
+${hint}`);
+  } else console.error(message);
   process.exitCode = 1;
 });

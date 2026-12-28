@@ -1,0 +1,109 @@
+# Port an existing project to Snap Core
+
+Keep your existing development workflow. Add a Snap manifest and point the
+author CLI at the files you ship. See [CLI setup](start.md) for prerequisites.
+
+| Project | Start with | Installed entry |
+| --- | --- | --- |
+| Static HTML or SPA | Existing production build | HTML in the output directory |
+| SPA with a remote API | Static output plus declared network access | HTML in the output directory |
+| Server rendering using Web APIs | Bundled Fetch handler | HTML entry and `fetchEntry` |
+| Node or Electron desktop integration | Renderer plus SDK, with an optional Node backend | HTML and/or a declared backend entry |
+
+## Add Snap files
+
+From your project directory:
+
+```sh
+snapp init --existing --id example-my-app --dry-run
+snapp init --existing --id example-my-app
+```
+
+This creates `snap/` with a manifest and SDK. Your package scripts and sources
+stay in place. Include `snap/window.d.ts` in your project's TypeScript or JS
+configuration to get `window.snapApp` types. To use runtime adapters, run
+`npm install -D ./snap/sdk` or use the equivalent in your package manager.
+
+## Static and Vite projects
+
+1. Build with your usual command. Bundle scripts, styles, fonts and other assets
+   locally. For Vite, set `base: "./"` if asset URLs otherwise resolve outside the
+   package. Test nested routes. For static SPAs use hash routing if the output
+   does not provide a page for each history route.
+2. Copy `snap/snapp.json` into the output directory after each build. Set `entry`
+   to the case-sensitive relative HTML path. For example, in PowerShell use
+   `Copy-Item snap/snapp.json dist/snapp.json`.
+3. Run `snapp doctor dist`, then follow [Sign and install locally](start.md#sign-and-install-locally)
+   with `dist` as the build input. Keep keys, source files and editor tooling
+   outside the package.
+
+To use Vite HMR in Core, start the existing server on `127.0.0.1` and enter its
+exact URL in **Settings → App development → Website**. Keep the HMR socket on
+the same origin. To test with your manifest, select an HTML file with that
+manifest next to it using **Choose HTML**, then turn on
+**Use snapp.json from the selected HTML file's folder** before opening the site.
+For the generated layout, use the built `dist/index.html` after copying the manifest.
+Repeat permission checks in a signed installation with its own grants and data.
+
+For a remote API, declare the required network scopes in the manifest and use
+the SDK methods in [App API 1](sdk/v1.md) for managed requests. Handle denied
+access and errors in the feature that needs the network.
+
+## Server rendering on Windows
+
+Check that your Core build supports bundled Fetch SSR before shipping. The
+SDK version is a source snapshot and the latest public installer may lag it. Set
+`fetchEntry: "server.mjs"` in the manifest and ship an HTML entry. The server
+module exports a default handler receiving a Web `Request` and returning a
+`Response`. Bundle its dependencies for Web APIs. Keep interactive SDK
+operations in actions triggered by an already open app window.
+
+For SvelteKit 2, replace the production adapter in `svelte.config.js`:
+
+```js
+import { snapKit } from "@coldfeudal/snap-app-sdk/sveltekit";
+import { build } from "esbuild";
+
+export default {
+  kit: {
+    adapter: snapKit({ build, out: "snap-output" }),
+    csp: { mode: "hash", directives: { "script-src": ["self"], "style-src": ["self"] } }
+  }
+};
+```
+
+Install `esbuild` as a build dependency, preserve the project's other config,
+keep the root route server-rendered, and leave the base and assets paths empty.
+Build as usual, then copy the manifest to `snap-output/` with
+`entry: "index.html"` and `fetchEntry: "server.mjs"`. Run
+`snapp doctor snap-output` and sign the folder. Check hydration and a server
+action in the installed app.
+
+To call the SDK from Kit form actions, install `installSnapActions()` from
+`@coldfeudal/snap-app-sdk/client` in the client hook, use `use:enhance`, then
+read `event.platform.snap` in the installed action. The optional `snapDev()`
+Vite plugin and `getSnap()` from the SDK's `/dev` export provide the development
+bridge. Add the plugin before the SvelteKit plugin. Keep the dev-only import
+outside the installed bundle. Node filesystem access and cookies are outside
+the bundled Fetch handler contract.
+
+For a framework with a Node-only server, keep the server remote or use an
+explicitly approved hybrid backend. Other frameworks need a build that
+produces the same Fetch handler contract to use bundled Fetch SSR.
+
+## Node and Electron projects
+
+Port native features to the closest permission-scoped SDK method first. Keep
+the renderer as a web build. If the project needs Node APIs, bundle the
+remaining logic under `backend/` and declare its entry:
+
+```json
+{ "backend": { "entry": "backend/main.mjs" } }
+```
+
+This is a manifest fragment. Use `backend.server: "node-http"` for a Node HTTP
+handler when needed. This route requests unrestricted access. If the UI can
+operate without the backend, declare `rendererOnly: true` inside `backend` and
+test that path as well.
+
+[App API and types](sdk/v1.md) · [Automation checks](agent.md) · [Publication](publish.md)

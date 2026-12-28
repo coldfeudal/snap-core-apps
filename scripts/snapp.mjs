@@ -2,6 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
+import { init } from "./init.mjs";
 import { Command } from "commander";
 import metadata from "../package.json" with { type: "json" };
 
@@ -59,6 +60,20 @@ const program = new Command()
   .version(metadata.version)
   .showHelpAfterError();
 
+program.command("init")
+  .description("Create a starter or add Snap files to an existing project")
+  .argument("[directory]", "New directory or existing project root", ".")
+  .option("--existing", "Add snap/ to an existing project without editing source files")
+  .option("--id <id>", "Stable app ID, e.g. publisher-timer")
+  .option("--dry-run", "List files without writing")
+  .action(init);
+
+program.command("doctor")
+  .description("Validate an app output directory before signing")
+  .argument("[directory]", "Directory containing snapp.json", ".")
+  .option("--json", "Write a machine-readable result to stdout")
+  .action((directory, options) => run("pack-app.mjs", "doctor", [directory, ...(options.json ? ["--json"] : [])]));
+
 const menu = [];
 for (const { name, description, script, operations } of groups) {
   const group = program.command(name).description(description);
@@ -106,7 +121,7 @@ async function promptForCommand() {
 
 try {
   if (process.argv.length > 2) {
-    program.parse();
+    await program.parseAsync();
   } else if (process.stdin.isTTY && process.stdout.isTTY) {
     const operation = await promptForCommand();
     if (operation) run(operation.script, operation.command, operation.args);

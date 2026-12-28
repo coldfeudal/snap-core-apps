@@ -16,7 +16,13 @@
     "scripts/publish-app.mjs",
     "scripts/invite-app.mjs",
     "scripts/catalog.mjs",
-    "docs/publish.md"
+    "docs/publish.md",
+    "scripts/init.mjs",
+    "scripts/starter",
+    "docs/sdk",
+    "docs/start.md",
+    "docs/migrate.md",
+    "docs/agent.md"
   ],
   "scripts": {
     "snapp": "node scripts/snapp.mjs",
@@ -24,7 +30,7 @@
     "publish-app": "node scripts/publish-app.mjs",
     "invite-app": "node scripts/invite-app.mjs",
     "catalog": "node scripts/catalog.mjs",
-    "test": "node --test scripts/author-tools.test.mjs"
+    "test": "node --test scripts/author-tools.test.mjs scripts/project.test.mjs"
   },
   "dependencies": {
     "commander": "15.1.0"
