@@ -227,12 +227,12 @@ For a regression in the package itself, publish the fix as a higher app version.
 ## Request an SDK capability
 
 Use the permission-scoped SDK for every operation it supports. For an
-unsupported operation, prototype the workflow first. A hybrid app can keep
-that part in an unrestricted Node backend with explicit user approval,
-while the renderer uses the permission-scoped SDK.
+unsupported operation, describe the full workflow and prototype it if useful.
+A hybrid app can keep that part in an unrestricted Node backend with explicit
+user approval while the renderer uses the permission-scoped SDK.
 
-Once the complete workflow is working and its requirements are clear, open
-one [capability request](https://github.com/coldfeudal/snap-core-apps/issues/new?template=sdk-capability.yml)
+Once the requirements are clear, open one
+[capability request](https://github.com/coldfeudal/snap-core-apps/issues/new?template=sdk-capability.yml)
 for the related gaps in that workflow. After Snap Core adds the required
 operations, migrate to the SDK and remove the corresponding backend code.
 Include enough detail for a maintainer to reproduce the gap and check
@@ -246,9 +246,12 @@ the proposed behavior.
   cancellation, app exit and permission revocation where applicable.
 - Estimate typical and peak usage. Include call frequency, concurrent calls,
   data size, and any latency or streaming requirements that affect the feature.
-- Specify the minimum permission and resource scope. Describe what happens
+- Explain why existing permissions are insufficient, if applicable. Specify
+  the minimum permission and resource scope. Describe what happens
   when the user declines or revokes access, what data crosses the app boundary,
   and whether another app can see or change it.
+- If you have a shareable prototype or a working implementation, link it and
+  mention its license, dependencies, and what Core could reuse.
 
 For example, an app that imports photos could request read-only access to one
 user-selected folder and change events while the window is open. The request

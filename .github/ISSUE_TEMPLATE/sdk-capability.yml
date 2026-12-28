@@ -34,6 +34,11 @@ body:
     id: security
     attributes:
       label: Permissions and security
-      description: Identify the resources and data involved, the minimum permission the app needs, and how Core should handle user denial, revocation, and access by another app. Omit credentials, private URLs, and personal data.
+      description: Explain why an existing permission is insufficient, if applicable. Propose the narrowest resource scope and describe what should happen when the user denies or revokes access, or when another app requests the same resource. Omit credentials, private URLs, and personal data.
     validations:
       required: true
+  - type: textarea
+    id: implementation
+    attributes:
+      label: Proposed implementation or prototype (optional)
+      description: Link to a shareable prototype, minimal reproduction, or existing library. If you have a working solution, note its license, dependencies, and which parts could move into Core. An implementation is optional.
