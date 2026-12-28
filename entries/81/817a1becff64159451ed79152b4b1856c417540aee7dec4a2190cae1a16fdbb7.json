@@ -5,7 +5,7 @@
       "default": "Пример Snap SDK",
       "en": "Snap SDK Example"
     },
-    "version": "1.1.3",
+    "version": "1.1.4",
     "coreApi": {
       "min": 1,
       "max": 1
@@ -27,19 +27,19 @@
     ],
     "runtime": "hybrid",
     "publisher": "8e8035362ec7dbe01852dccc6bed7a36d24318338f4362022e601484e21d5f2f",
-    "digest": "0ec511dc30e7ddafc88e498f5d24b69d8ae0b7133410f66aa1ea899a027587ba",
-    "bytes": 297142,
+    "digest": "e99d6510cac5c9aac0c683e0c2dc64938d0d333bf640c8623c0f2d6560dfa4ca",
+    "bytes": 307608,
     "source": {
       "kind": "release",
       "repository": "coldfeudal/snapp-builds",
-      "tag": "sdk-example-v1.1.3",
+      "tag": "sdk-example-v1.1.4",
       "asset": "sdk-example.snapp"
     },
     "installManifest": {
       "schemaVersion": 1,
       "id": "snap-sdk-stress",
       "name": "Пример Snap SDK",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "entry": "index.html",
       "coreApi": {
         "min": 1,
@@ -82,8 +82,61 @@
       "path": "artwork/sdk-example.png",
       "digest": "d6508dc97a1a06f643f9324b18e4bb1af5720b122c5128ece6cf6f8a2834e95f",
       "bytes": 100275
-    }
+    },
+    "screenshots": [
+      {
+        "thumbnail": {
+          "repository": "coldfeudal/snapp-builds",
+          "commit": "3e37f4b533c65a5364d86e9c38366cce3db03803",
+          "path": "artwork/sdk-example/overview-thumb.png",
+          "digest": "aaa02b40e16126c30049ddad012751ae3aee85be77638945a8fc59851c97a53e",
+          "bytes": 82681
+        },
+        "image": {
+          "repository": "coldfeudal/snapp-builds",
+          "commit": "3e37f4b533c65a5364d86e9c38366cce3db03803",
+          "path": "artwork/sdk-example/overview.png",
+          "digest": "7ac48bcd063a4b0fd183673b1cd981d983fe083d56314b09ea2418d6db685891",
+          "bytes": 80915
+        },
+        "caption": "Notifications and windows"
+      },
+      {
+        "thumbnail": {
+          "repository": "coldfeudal/snapp-builds",
+          "commit": "3e37f4b533c65a5364d86e9c38366cce3db03803",
+          "path": "artwork/sdk-example/data-thumb.png",
+          "digest": "e8c9070cc82e872edb7641132326e00516eaea98df39a3360a6d6c969777c65b",
+          "bytes": 94716
+        },
+        "image": {
+          "repository": "coldfeudal/snapp-builds",
+          "commit": "3e37f4b533c65a5364d86e9c38366cce3db03803",
+          "path": "artwork/sdk-example/data.png",
+          "digest": "efda87adb1b51056c6ea524fbe590b1b1dda69599a9c408743634552d4753ad5",
+          "bytes": 97635
+        },
+        "caption": "Data, databases and files"
+      },
+      {
+        "thumbnail": {
+          "repository": "coldfeudal/snapp-builds",
+          "commit": "3e37f4b533c65a5364d86e9c38366cce3db03803",
+          "path": "artwork/sdk-example/network-thumb.png",
+          "digest": "0898e7104648c5b9b3a09e4b16e29dc6dec12667f0422ca68a9112711086b1e0",
+          "bytes": 91255
+        },
+        "image": {
+          "repository": "coldfeudal/snapp-builds",
+          "commit": "3e37f4b533c65a5364d86e9c38366cce3db03803",
+          "path": "artwork/sdk-example/network.png",
+          "digest": "710c54d98d323c9541d4bec906734bad2306d733be7c79014a58c1cc2db8a0ef",
+          "bytes": 97802
+        },
+        "caption": "Networking and Windows integrations"
+      }
+    ]
   },
   "key": "MCowBQYDK2VwAyEAuIDX26tSWP7VFHuhWMenopnSy9mYg0r8Mv+A2VYD49o=",
-  "signature": "tN4evOWEwZzoatj0SLiOn/4RSjVNxLttYcwXs8rEFtzEpo7HXhw9uTg88xYxPc3kXFy90nb+BkjNTI5u5v0eCg=="
+  "signature": "mrw30EpYefZu/XzMpSrXvUKgUkfHDD4Y7PjxJlRY8+2LHg+unoy0PBDIcsQrChn0kB6zflfh/yp1YDlghcH+Dg=="
 }
