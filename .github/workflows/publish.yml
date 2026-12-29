@@ -52,7 +52,7 @@ jobs:
           elif [[ "$latest" != HTTP/*' 404 '* ]]; then
             exit 1
           fi
-          git sparse-checkout set --cone entries invitations revocations examples scripts
+          git sparse-checkout set --cone entries invitations revocations examples scripts docs
           git checkout --detach "$commit"
           printf 'commit=%s\ntree=%s\n' "$commit" "$tree" >>"$GITHUB_OUTPUT"
 
