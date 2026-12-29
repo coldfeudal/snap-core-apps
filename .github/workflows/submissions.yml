@@ -66,8 +66,11 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      accepted: ${{ steps.accept.outputs.accepted }}
     steps:
       - name: Accept the validated record on the exact base
+        id: accept
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -100,6 +103,7 @@ jobs:
           )"
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
           printf 'Accepted catalog record in %s\n' "$commit"
+          echo 'accepted=true' >>"$GITHUB_OUTPUT"
           if [[ "$(current_pr)" == "$HEAD_SHA" ]]; then
             gh api "$pr" --method PATCH -f state=closed --silent
             branch="$(gh api "$pr" --jq 'select(.state == "closed" and .head.repo.full_name == env.GITHUB_REPOSITORY) | [.head.sha, .head.ref] | @tsv')"
@@ -124,3 +128,16 @@ jobs:
               echo '::warning::Catalog record accepted, but the submission branch could not be deleted safely.'
             fi
           fi
+
+  request-publication:
+    needs: merge
+    if: always() && needs.merge.outputs.accepted == 'true' && vars.CATALOG_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Request publication from trusted main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main

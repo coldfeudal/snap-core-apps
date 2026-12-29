@@ -56,8 +56,12 @@ The publishing workflow reads the current protected `main`, uses the
 Keep a secure backup of the signing key. Build Snap Core with
 the stable release URL and the base64 DER Ed25519 public key as
 `SNAP_CATALOG_URL` and `SNAP_CATALOG_PUBLIC_KEY` for alternative feeds.
-`CATALOG_PUBLISH=true` enables automatic publication on the schedule.
-Maintainers can run it on demand.
+`CATALOG_PUBLISH=true` enables publication after each accepted submission.
+A separate job with only `actions: write` dispatches `publish.yml` on `main`.
+Manual runs and a six-hour fallback schedule use the same queue. One run
+can be active and one pending. Unchanged inputs skip the build. Changed
+inputs wait until five minutes after the last publication, then read
+`main` again. Further submissions do not reset this deadline.
 It republishes when the catalog records, moderation records or snapshot
 generator change. Before signing, it runs the author and submission checks
 against disposable Git repositories and fixture keys.
