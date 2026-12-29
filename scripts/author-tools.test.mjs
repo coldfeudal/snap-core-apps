@@ -95,6 +95,11 @@ test("build, inspect and prepare a signed background package listing", async () 
     assert.equal(signed.entry.name, manifest.name);
 
     const metadata = JSON.parse(await readFile(listing, "utf8"));
+    const fallback = { kind: "external", url: "https://mirror.example/service.snapp" };
+    await writeFile(listing, JSON.stringify({ ...metadata, source: [fallback, metadata.source] }));
+    const mirrors = join(root, "mirror-submission");
+    const prepared = command("snapp.mjs", ["release", "prepare", packageFile, key, listing, mirrors]);
+    assert.deepEqual(JSON.parse(await readFile(resolve(mirrors, prepared), "utf8")).entry.source, [metadata.source, fallback]);
     const localizedName = { ru: "Таймер", default: manifest.name };
     const localizedDescription = { default: "Temporizador", ru: "Тест таймера" };
     await writeFile(listing, JSON.stringify({ ...metadata, name: localizedName, description: localizedDescription }));

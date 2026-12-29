@@ -293,6 +293,29 @@ For a pinned source, use
 `{"kind":"commit","repository":"example/timer","commit":"<40-character commit>","path":"dist/timer.snapp"}`.
 For HTTPS, use `{"kind":"external","url":"https://example.com/timer-1.0.0.snapp"}`.
 
+### Package mirrors
+
+Use a single source as before or an array of 1–8 distinct sources in the public
+listing. All must serve identical signed bytes. For example:
+
+```json
+{
+  "source": [
+    {"kind": "release", "repository": "example/timer-releases", "tag": "v1.0.0", "asset": "timer.snapp"},
+    {"kind": "external", "url": "https://example.com/timer-1.0.0.snapp"}
+  ]
+}
+```
+
+Preparation orders GitHub sources first, preserving relative order within
+each group. Use release or commit records for GitHub's built-in redirect
+policy. Explicit external URLs retain consent even on GitHub. The publish
+command uploads only the first release if it is the first source. Stage
+other copies yourself, or use prepare for fully manual hosting.
+To repair links, sign a new submission changing only source with the original
+key and package. Arrays require schema 13. Wait for compatible Core and
+catalog tooling before submitting one.
+
 ### Localize a public listing
 
 The listing can provide a locale map for `name`, `description`, `image`,

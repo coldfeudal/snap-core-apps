@@ -542,7 +542,8 @@ var iconPath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.
 var detailsPath = /^(?:[a-z0-9_-][a-z0-9._-]{0,99}\/)*[a-z0-9_-][a-z0-9._-]{0,99}\.json$/i;
 var fullCommit = /^[a-f0-9]{40}$/;
 var maxImageBytes = 512 * 1024;
-var MAX_CATALOG_SCHEMA = 12;
+var CATALOG_MIRROR_SCHEMA = 13;
+var MAX_CATALOG_SCHEMA = CATALOG_MIRROR_SCHEMA;
 var CATALOG_LOCALE_SCHEMA = 11;
 var CATALOG_WEBP_SCHEMA = 12;
 var maxCatalogLocaleVariants = 32;
@@ -600,6 +601,27 @@ function httpsURL(value) {
   }
   return url;
 }
+var gitHubPackageHosts = /* @__PURE__ */ new Set([
+  "github.com",
+  "raw.githubusercontent.com",
+  "objects.githubusercontent.com",
+  "release-assets.githubusercontent.com"
+]);
+function hasGitHubSource(source) {
+  const first2 = Array.isArray(source) ? source[0] : source;
+  return first2.kind !== "external" || gitHubPackageHosts.has(artifactURL(first2).hostname);
+}
+function parseSources(value, schema) {
+  if (!Array.isArray(value)) return parseSource(value);
+  if (schema < CATALOG_MIRROR_SCHEMA || !value.length || value.length > 8) {
+    throw new Error("Expected one to eight package sources in catalog schema 13 or later.");
+  }
+  const sources = value.map(parseSource);
+  if (new Set(sources.map((source) => artifactURL(source).href)).size !== sources.length) {
+    throw new Error("Duplicate package source.");
+  }
+  return sources.sort((a, b) => Number(hasGitHubSource(b)) - Number(hasGitHubSource(a)));
+}
 function parseSource(value) {
   const kind = value && typeof value === "object" && "kind" in value ? value.kind : void 0;
   if (kind === "commit") {
@@ -644,6 +666,16 @@ function parseSource(value) {
     kind,
     url: httpsURL(text(row.url, 2048)).href
   };
+}
+function artifactURL(source) {
+  switch (source.kind) {
+    case "commit":
+      return new URL(`https://raw.githubusercontent.com/${source.repository}/${source.commit}/${source.path}`);
+    case "release":
+      return new URL(`https://github.com/${source.repository}/releases/download/${encodeURIComponent(source.tag)}/${source.asset}`);
+    case "external":
+      return httpsURL(source.url);
+  }
 }
 function parseFile(value, pattern, min, max) {
   const row = object(value, [
@@ -746,7 +778,7 @@ function parseCatalogEntry(value, schema = MAX_CATALOG_SCHEMA) {
     publisher: matches(row.publisher, hash),
     digest: matches(row.digest, hash),
     bytes: row.bytes,
-    source: parseSource(row.source),
+    source: parseSources(row.source, schema),
     ...installManifest ? { installManifest } : {},
     ...row.image === void 0 ? {} : { image: parseLocalized(
       row.image,
@@ -1010,7 +1042,8 @@ function validate(base, head, author) {
     const { entry: previous } = readRecord(base, file);
     const { installManifest, ...listing } = entry;
     const metadataOnly = installManifest && !previous.installManifest && isDeepStrictEqual(listing, previous);
-    if (previous.id !== entry.id || previous.namespace !== entry.namespace || previous.publisher !== entry.publisher || !metadataOnly && !catalogVersionAfter(entry.version, previous.version)) {
+    const sourcesOnly = !isDeepStrictEqual(previous.source, entry.source) && isDeepStrictEqual({ ...entry, source: previous.source }, previous);
+    if (previous.id !== entry.id || previous.namespace !== entry.namespace || previous.publisher !== entry.publisher || !metadataOnly && !sourcesOnly && !catalogVersionAfter(entry.version, previous.version)) {
       throw new Error("Submit a newer version signed by the registered publisher.");
     }
   } else if (catalogFiles(base, "entries").length >= catalogLimit) {
@@ -1034,7 +1067,7 @@ function signedSnapshot(entries, invitations, sequence, privateKey) {
     const files = "default" in image ? Object.values(image) : [image];
     return files.some((file) => file.path.toLowerCase().endsWith(".webp"));
   });
-  const schema = usesWebp ? CATALOG_WEBP_SCHEMA : entries.some((entry) => !isDeepStrictEqual(entry, localizeCatalogEntry(entry))) ? CATALOG_LOCALE_SCHEMA : invitations.length ? 10 : entries.some((entry) => entry.screenshots) ? 9 : entries.some((entry) => entry.installManifest?.sqliteLimits) ? 8 : entries.some((entry) => entry.installManifest?.fileTypeIcons) ? 7 : entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
+  const schema = entries.some(({ source }) => Array.isArray(source)) ? CATALOG_MIRROR_SCHEMA : usesWebp ? CATALOG_WEBP_SCHEMA : entries.some((entry) => !isDeepStrictEqual(entry, localizeCatalogEntry(entry))) ? CATALOG_LOCALE_SCHEMA : invitations.length ? 10 : entries.some((entry) => entry.screenshots) ? 9 : entries.some((entry) => entry.installManifest?.sqliteLimits) ? 8 : entries.some((entry) => entry.installManifest?.fileTypeIcons) ? 7 : entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
   const index = {
     schema,
     sequence,
@@ -1127,6 +1160,7 @@ try {
     const signedEntries = snapshotEntries(commit);
     const entries = command === "snapshot-legacy" ? signedEntries.map((entry) => {
       const { image, ...listing } = localizeCatalogEntry(entry);
+      if (Array.isArray(listing.source)) listing.source = listing.source[0];
       return image && !image.path.toLowerCase().endsWith(".webp") ? { ...listing, image } : listing;
     }) : signedEntries;
     const privateKey = readFileSync(0);

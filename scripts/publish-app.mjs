@@ -30,7 +30,8 @@ async function prepare(packageFile, keyFile, listingFile) {
     await writeFile(input, JSON.stringify(entry), { flag: "wx" });
     const { stdout: record, stderr: name } = run(process.execPath, [attest, "attest", input, keyFile]);
     if (!/^entries\/[0-9a-f]{2}\/[0-9a-f]{64}\.json$/.test(name)) throw new Error("Invalid catalog record path.");
-    return { name, record, source: JSON.parse(record).entry.source };
+    const { source } = JSON.parse(record).entry;
+    return { name, record, source: Array.isArray(source) ? source[0] : source };
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
