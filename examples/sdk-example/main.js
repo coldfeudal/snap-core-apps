@@ -356,7 +356,7 @@ if (child) {
             if (!folder) return { accepted: 0 }
 
             try {
-                const prefix = `snap-sdk-stress-${Date.now()}`
+                const prefix = `example-app-${Date.now()}`
                 const bytes = new TextEncoder().encode('Snap SDK stress folder write\n')
                 const requests = await Promise.allSettled(Array.from({ length: 32 }, (_, index) =>
                     sdk.files.writeInFolder(folder.id, `${prefix}-${index}.txt`, bytes)))

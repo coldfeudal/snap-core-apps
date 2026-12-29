@@ -82,8 +82,8 @@ JavaScript project. Snap Core supplies the runtime bridge.
 
 Set `schemaVersion` to `1`, `coreApi` to `{"min":1,"max":1}`, and
 `entry` to a relative HTML path like `index.html`. Use a numeric three-part
-version such as `1.0.0`. Public app IDs start with the publisher's lowercase
-GitHub username followed by a hyphen, for example `example-timer`. List the
+version such as `1.0.0`. Choose any available valid app ID, for example `timer`.
+Set `namespace` in the listing to your lowercase GitHub username. List the
 optional capabilities you use in `capabilities` or use `[]` for none. The
 packer supports the legacy filename `snap.json` when `snapp.json` is absent.
 
@@ -406,7 +406,7 @@ signed catalog is published. Installed copies remain available.
 
 ## Publisher recovery and ownership
 
-Public app IDs start with the publisher namespace and a hyphen. The catalog
+App IDs are globally unique across publishers. The catalog
 reserves 32 lowercase hexadecimal characters, alone or followed by a hyphen,
 for invitation routing.
 

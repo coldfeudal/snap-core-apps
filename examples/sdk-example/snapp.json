@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "snap-sdk-stress",
+  "id": "example-app",
   "name": "Snap SDK example app",
   "version": "1.0.0",
   "entry": "index.html",

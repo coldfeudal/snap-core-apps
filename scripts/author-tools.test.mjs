@@ -139,7 +139,7 @@ test("pack, submit and index LAN-only, scoped network and required SSR manifests
       port: 5432, database: "demo", mode: "read", local: true,
     };
     const manifest = {
-      schemaVersion: 1, id: "example-lan", name: "LAN example", version: "1.0.0",
+      schemaVersion: 1, id: "nedolauncher", name: "LAN example", version: "1.0.0",
       entry: "index.html", coreApi: { min: 1, max: 1 }, capabilities: [],
       localNetworkOrigins: ["https://[fd00::1]", "http://127.0.0.1:8080"],
       databaseRequests: [localDb],
@@ -183,6 +183,7 @@ test("pack, submit and index LAN-only, scoped network and required SSR manifests
       assert.equal(result.status, 0, result.stderr);
       return result.stdout.trim();
     };
+    runCatalog(["validate", base, head, "other"], undefined, /namespace must match/);
     const validated = JSON.parse(runCatalog(["validate", base, head, "example"]));
     assert.equal(validated.path, record);
     assert.deepEqual(JSON.parse(Buffer.from(validated.contents, "base64")).entry.installManifest, manifest);

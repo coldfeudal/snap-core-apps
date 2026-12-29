@@ -8,8 +8,7 @@ No publisher account or signing key is needed to start.
 
 ## Create and run
 
-From a parent directory, choose a new folder. Replace `example` with your
-lowercase GitHub username if you plan to publish.
+From a parent directory, choose a new folder. Choose an available app ID.
 
 ```sh
 snapp init my-notes --id example-notes

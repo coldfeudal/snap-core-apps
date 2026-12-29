@@ -871,8 +871,6 @@ function normalize(value) {
     if (entry.namespace !== "coldfeudal" || entry.publisher !== "8e8035362ec7dbe01852dccc6bed7a36d24318338f4362022e601484e21d5f2f") {
       throw new Error("The bundled SDK example ID is reserved for its original publisher.");
     }
-  } else if (!entry.id.startsWith(entry.namespace + "-")) {
-    throw new Error("App ID must start with the publisher namespace followed by a hyphen.");
   }
   return entry;
 }
