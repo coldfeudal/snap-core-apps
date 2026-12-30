@@ -273,6 +273,81 @@ read can stay pending and discard late callbacks until the next attempt.
 Closing the main document or withdrawing the last protocol grant ends
 that read; temporary registrations are cleaned up on window close.
 
+## Package video and brokered images
+
+Put a video in the signed package and use a relative URL, for example
+`<video controls preload="metadata" src="./intro.webm"></video>`.
+The installed Electron package host streams audio and video and supports
+single byte ranges for seeking. The per-file package limit is 16 MiB. Use a
+WebM with VP9 for the verified playback path and keep seek points in the
+encoded file. Check other codecs on your target platform. This streaming
+support is scheduled for a Core release after 0.1.10.
+
+For downloaded artwork, use the SDK broker and draw the result onto a canvas.
+Keep the renderer's Content Security Policy in place. Declare the exact HTTPS
+host in `internetHosts` and grant that host alone. For a local relay use the
+exact `localNetworkOrigins` entry, including the port. The broker checks
+permission at each redirect. A local response cannot redirect to a different
+origin. For public artwork, avoid granting other public hosts or full Internet
+access when you need this exact destination boundary. The download result
+does not expose the final URL.
+
+This example accepts still PNG artwork up to 1 MiB and 1024 × 1024 pixels.
+Pass an exact trusted origin and a path, for example
+`drawBrokerPng(canvas, "https://artwork.example", "/covers/cover.png")`.
+Show a placeholder when the broker denies the request or decoding fails.
+
+```js
+async function drawBrokerPng(canvas, origin, path) {
+    const url = new URL(path, origin)
+    if (url.origin !== origin || url.username || url.password) {
+        throw new Error("Unexpected artwork origin")
+    }
+
+    const network = window.snapApp.internet
+    const response = await network.open(url.href, undefined, "low-latency")
+    const limit = 1024 * 1024
+    const maxSide = 1024
+    const chunks = []
+    let size = 0
+
+    try {
+        const type = response.contentType?.split(";", 1)[0].trim().toLowerCase()
+        if (response.status !== 200 || type !== "image/png") {
+            throw new Error("Expected PNG artwork")
+        }
+        for (let chunk; (chunk = await network.read(response.id)) !== null;) {
+            size += chunk.byteLength
+            if (size > limit) throw new Error("Artwork exceeds 1 MiB")
+            chunks.push(chunk)
+        }
+    } finally {
+        // A completed or revoked transfer may already have been freed.
+        await network.cancel(response.id).catch(() => {})
+    }
+
+    const png = new Blob(chunks, { type: "image/png" })
+    if (png.size < 33) throw new Error("Invalid PNG header")
+    const header = new DataView(await png.slice(0, 24).arrayBuffer())
+    const width = header.getUint32(16)
+    const height = header.getUint32(20)
+    if (header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a
+        || header.getUint32(8) !== 13 || header.getUint32(12) !== 0x49484452
+        || width < 1 || height < 1 || width > maxSide || height > maxSide) {
+        throw new Error("Invalid PNG header or dimensions")
+    }
+
+    const bitmap = await createImageBitmap(png)
+    try {
+        canvas.width = width
+        canvas.height = height
+        canvas.getContext("2d").drawImage(bitmap, 0, 0)
+    } finally {
+        bitmap.close()
+    }
+}
+```
+
 ## Node and Electron projects
 
 Port native features to the closest permission-scoped SDK method first. Keep
