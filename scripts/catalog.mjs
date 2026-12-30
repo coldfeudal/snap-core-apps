@@ -158,6 +158,11 @@ function isDatabaseEngine(value) {
 function validDatabaseName(engine, value) {
   return typeof value === "string" && value.length > 0 && value.length <= 63 && !value.includes("\0") && new TextEncoder().encode(value).length <= 63 && (engine !== "mongodb" || !/[\s.$/"<>:|?*\\]/.test(value));
 }
+var DEFAULT_SHUTDOWN_SECONDS = 5;
+var MAX_SHUTDOWN_SECONDS = 120;
+function validShutdownSeconds(value) {
+  return typeof value === "number" && Number.isInteger(value) && value >= DEFAULT_SHUTDOWN_SECONDS && value <= MAX_SHUTDOWN_SECONDS;
+}
 function isDesktopPermission(value) {
   return desktopPermissions.some((permission) => permission === value);
 }
@@ -304,6 +309,7 @@ function parseManifest(value) {
     "capabilities",
     "requiredCapabilities",
     "defaultLocale",
+    "shutdownTimeoutSeconds",
     "desktopPermissions",
     "protocolSchemes",
     "fileExtensions",
@@ -365,6 +371,9 @@ function parseManifest(value) {
       }
       rateRequests[scope] = parseAppRate(requested[scope]);
     }
+  }
+  if (value.shutdownTimeoutSeconds !== void 0 && !validShutdownSeconds(value.shutdownTimeoutSeconds)) {
+    throw new Error("shutdownTimeoutSeconds must be an integer from 5 through 120");
   }
   const desktop = value.desktopPermissions;
   if (desktop !== void 0 && (!Array.isArray(desktop) || !desktop.length || desktop.length > desktopPermissions.length || desktop.some((permission) => !isDesktopPermission(permission)) || desktop.includes("process-details") && !desktop.includes("processes") || new Set(desktop).size !== desktop.length)) throw new Error("Invalid desktop permissions");
@@ -451,6 +460,7 @@ function parseManifest(value) {
     },
     capabilities,
     ...defaultLocale ? { defaultLocale } : {},
+    ...value.shutdownTimeoutSeconds !== void 0 ? { shutdownTimeoutSeconds: value.shutdownTimeoutSeconds } : {},
     ...desktop ? { desktopPermissions: desktop } : {},
     ...protocolSchemes ? { protocolSchemes } : {},
     ...fileExtensions ? { fileExtensions } : {},
