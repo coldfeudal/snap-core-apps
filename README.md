@@ -24,6 +24,7 @@ and Node.js 22.12 or newer. With Git available, run `npm install -g github:coldf
 - [Run the example app locally](docs/publish.md#run-the-example-app-locally)
 - [Submit or update a listing](docs/publish.md#publish-a-listing)
 - [Run a workspace and test signed updates](docs/publish.md#run-a-development-workspace)
+- [Test a signed app in a disposable profile](docs/test.md)
 - [Install and run the author CLI](docs/publish.md#author-cli)
 - [Create and revoke invitations](docs/publish.md#test-encrypted-invitations)
 - [App API 1](docs/sdk/v1.md)
