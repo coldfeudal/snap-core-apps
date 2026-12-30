@@ -541,6 +541,8 @@ declare const snapApp: {
          * user's creation rate limit is reached. Reusing an existing child does not count.
          */
         openChild: (entry: string, presentation?: AppWindowOptions, data?: BackendValue, key?: string) => Promise<boolean>;
+        /** Omit undefined object fields. A denied request can also mean an unavailable entry or owner. */
+        openChildResult: (entry: string, presentation?: AppWindowOptions, data?: BackendValue, key?: string) => Promise<"opened" | "invalid-request" | "invalid-data" | "throttled" | "capacity" | "denied">;
         /** Target only an existing child of this main window by package entry and optional resource key. */
         focusChild: (entry: string, key?: string) => Promise<boolean>;
         closeOwnedChild: (entry: string, key?: string) => Promise<boolean>;
