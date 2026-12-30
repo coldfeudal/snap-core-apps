@@ -181,6 +181,98 @@ For a framework with a Node-only server, keep the server remote or use an
 explicitly approved hybrid backend. Other frameworks need a build that
 produces the same Fetch handler contract to use bundled Fetch SSR.
 
+## Browser callbacks on Windows
+
+Declare one exact scheme in the signed manifest, for example
+`"protocolSchemes": ["my-app-login"]`. Call the flow from a user action in
+the focused main window. The same renderer module should own all reads from
+`snapApp.protocols.next()`. Each browser attempt gets fresh state.
+
+```js
+export function createBrowserCallback(snap, scheme) {
+  let active;
+  let reader;
+
+  function parse(value, state) {
+    // Check the raw route as URL parsing can normalize dot segments.
+    const queryStart = value.indexOf("?");
+    const route = queryStart < 0 ? value : value.slice(0, queryStart);
+    if (route !== `${scheme}://auth` && route !== `${scheme}://auth/`) return null;
+    const url = new URL(value);
+    if (value.includes("#")) return null;
+    const states = url.searchParams.getAll("state");
+    const codes = url.searchParams.getAll("code");
+    if (states.length !== 1 || states[0] !== state) return null;
+    return codes.length === 1 && codes[0] ? codes[0] : null;
+  }
+
+  async function receive() {
+    try {
+      for (;;) {
+        const value = await snap.protocols.next();
+        if (value === null) break;
+        const attempt = active;
+        if (!attempt) continue;
+        const code = parse(value, attempt.state);
+        if (code !== null) attempt.finish(code);
+      }
+    } finally {
+      reader = undefined;
+      active?.finish(null);
+    }
+  }
+
+  return async function start(webUrl, { signal, timeoutMs = 120_000 } = {}) {
+    if (active) throw new Error("A browser callback is already pending");
+    if (signal?.aborted) return null;
+    const url = new URL(webUrl);
+    const state = crypto.randomUUID();
+    url.searchParams.set("state", state);
+
+    let finish;
+    const result = new Promise((resolve) => { finish = resolve; });
+    const attempt = { state, finish };
+    active = attempt;
+    const cancel = () => finish(null);
+    signal?.addEventListener("abort", cancel, { once: true });
+    const timeout = setTimeout(cancel, timeoutMs);
+    try {
+      // Serialize registration and browser launch with the attempt.
+      const launch = async () => {
+        if (!await snap.protocols.request(scheme)) return cancel();
+        if (active !== attempt || signal?.aborted) return;
+        reader ??= receive().catch(cancel);
+        if (!await snap.desktop.openWebLink(url.href)) cancel();
+      };
+      void launch().catch(cancel);
+      return await result;
+    } finally {
+      active = undefined;
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", cancel);
+    }
+  };
+}
+```
+
+Create one instance per main document. Pass your service's trusted sign-in
+URL, which must be configured to return to the exact URI you accept. The
+example accepts both `my-app-login://auth?…` and
+`my-app-login://auth/?…` because Chrome on Windows may add the slash.
+It ignores invalid routes and stale attempts and hands the matching code
+back to your application for redemption. Use your service's own expiration
+and one-time redemption rules.
+
+Pass an `AbortSignal` when the user can cancel or leave the screen. A
+cancelled attempt returns `null`, as do expiry, refused registration,
+failed browser launch and loss of the last grant. To present registration
+errors individually, use `protocols.requestResult` on Core versions that
+expose it. A retry uses fresh state. Cancellation ends the app's wait and
+does not close the browser or revoke the user's permission. The shared SDK
+read can stay pending and discard late callbacks until the next attempt.
+Closing the main document or withdrawing the last protocol grant ends
+that read; temporary registrations are cleaned up on window close.
+
 ## Node and Electron projects
 
 Port native features to the closest permission-scoped SDK method first. Keep
