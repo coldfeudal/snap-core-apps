@@ -17,10 +17,18 @@
     "publisher": "2fe11ea55b42aa4c28d53783f4f947ba39a8436572a456f522b35b3fb9136fa5",
     "digest": "e9185cc3dd49bf8a30d0ce2bc3ac43917d232f1ba0502b0ad4a634ced5319111",
     "bytes": 7876494,
-    "source": {
-      "kind": "external",
-      "url": "https://nedolauncher.ru/releases/snap/nedolauncher-1.0.1.snapp"
-    },
+    "source": [
+      {
+        "kind": "release",
+        "repository": "coldfeudal/snapp-builds",
+        "tag": "nedolauncher-v1.0.1",
+        "asset": "nedolauncher-1.0.1.snapp"
+      },
+      {
+        "kind": "external",
+        "url": "https://nedolauncher.ru/releases/snap/nedolauncher-1.0.1.snapp"
+      }
+    ],
     "installManifest": {
       "schemaVersion": 1,
       "id": "nedolauncher",
@@ -49,5 +57,5 @@
     }
   },
   "key": "MCowBQYDK2VwAyEAgbn9v0zMQ+ro1FSBgjcPJMRGETiiIhLzNqOL5h+1q2w=",
-  "signature": "UdsuvQTvQXaD3f9zo6tKdjJlDVSw9h9P7fdLlCDsZyI2xFRDCxT9HJZlaqS9Bt7rEGmIbfV6gmEVPVpHslrYAQ=="
+  "signature": "3Mdiz5A86NXk/Io0klmnPzhec3O/lli++GPk24EzI4ve/R6Pmv8GvQ5MfSNXidX47Jb1lhNuRr30D/vCdWkSDQ=="
 }
