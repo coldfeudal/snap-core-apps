@@ -361,6 +361,54 @@ remaining logic under `backend/` and declare its entry:
 This is a manifest fragment. Use `backend.server: "node-http"` for a Node HTTP
 handler when needed. This route requests unrestricted access. If the UI can
 operate without the backend, declare `rendererOnly: true` inside `backend` and
-test that path as well.
+ship the manifest's HTML entry as a fallback. It can open before consent and
+when Core can't start the optional backend. For HTTP mode, test the installed
+HTML separately from the page served by Node.
+
+### Optional backend consent and status
+
+Pin the published `@coldfeudal/snap-app-sdk` version for your minimum supported
+Core release. The package version identifies the Core release that generated
+the SDK. `coreApi` sets the protocol compatibility range. Feature-detect
+`snapApp.backend.status` for older releases and other hosts. The `starting`
+state and startup-failure fallback require a Core build with the backend
+lifecycle changes after 0.1.10.
+
+Render the base UI first. For optional features that need Node, read the
+status and explain the next action. Use the same refresh after requesting
+permission and when the window regains focus.
+
+```js
+async function backendHint() {
+  const backend = window.snapApp?.backend
+  if (typeof backend?.status !== "function") return "Backend status is unavailable."
+  switch (await backend.status()) {
+    case "permission-required": return "Grant unrestricted access to use this feature."
+    case "denied": return "Change unrestricted access in the app settings."
+    case "restart-required": return "Close and reopen the app to enable the backend."
+    case "starting": return "Starting the backend…"
+    case "failed": return "Backend failed. Reopen the app to try again."
+    case "running": return null
+    default: return "This app session has no backend."
+  }
+}
+```
+
+From a deliberate action in the focused main window, an optional app can
+call `await snapApp.requestPermission("node-backend")`. Recheck the status
+afterward. A dismissed prompt leaves the decision open. Core stores approval
+for the exact signed package digest. On update, review the new permission
+request and test the renderer-only path again. A required backend blocks
+launch until the user grants access.
+
+Use backend features once the status is `running`. While `starting`, refresh
+at a bounded interval and stop polling when the window unmounts or the status
+changes. Handle call rejection too. Consent can be withdrawn or the worker
+can fail after a status read. Core closes the private channel, rejects pending
+calls and terminates the managed Node worker on revocation, stop, update,
+removal or Core exit. Keep persistent state recoverable and give any
+subprocesses your backend launches their own bounded lifetime.
+An optional RPC backend can be revoked while the renderer stays open. Node
+HTTP windows close on revocation to end their session on the worker's origin.
 
 [App API and types](sdk/v1.md) · [Automation checks](agent.md) · [Publication](publish.md)
