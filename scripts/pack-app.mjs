@@ -245,7 +245,7 @@ function parseAppSqliteLimits(value) {
 function validAppSqlDatabaseName(value) {
   return typeof value === "string" && /^[a-z][a-z0-9_-]{0,62}$/.test(value);
 }
-var desktopPermissions = ["tray", "awake", "content-shortcuts", "taskbar-icon", "taskbar-attention", "processes", "process-details", "clipboard-write", "clipboard-write-children", "system-traffic"];
+var desktopPermissions = ["tray", "awake", "content-shortcuts", "taskbar-icon", "taskbar-attention", "processes", "process-details", "clipboard-write", "clipboard-write-children", "system-traffic", "native-runtime"];
 var databaseEngines = {
   postgres: { label: "PostgreSQL", port: 5432 },
   mysql: { label: "MySQL / MariaDB", port: 3306 },

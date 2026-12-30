@@ -168,7 +168,7 @@ export type AppTimer = {
 
 export type AppPermissionRequest = AppCapability | "alerts-unfocused" | "node-backend" | "local-network";
 
-declare const desktopPermissions: readonly ["tray", "awake", "content-shortcuts", "taskbar-icon", "taskbar-attention", "processes", "process-details", "clipboard-write", "clipboard-write-children", "system-traffic"];
+declare const desktopPermissions: readonly ["tray", "awake", "content-shortcuts", "taskbar-icon", "taskbar-attention", "processes", "process-details", "clipboard-write", "clipboard-write-children", "system-traffic", "native-runtime"];
 
 export type AppDesktopPermission = typeof desktopPermissions[number];
 
@@ -589,6 +589,28 @@ declare const snapApp: {
         remove(key: string): Promise<void>;
     };
     /** Use the installed or development profile's private SQLite database. One operation at a time per profile. */
+    /** Windows only. Requires an explicit native-runtime grant in an installed main window. */
+    runtime: {
+        /** Stream one file at a time in sequential chunks up to 1 MiB. True after atomic SHA-256 publication. */
+        write: (path: string, hash: string, size: number, offset: number, bytes: Uint8Array) => Promise<boolean>;
+        /** Read up to 1 MiB at offset. An absent asset returns null. */
+        read: (path: string, offset?: number) => Promise<Uint8Array | null>;
+        /** List asset names below a private directory. */
+        list: (path: string) => Promise<string[]>;
+        /** Reuse the current immutable contents at a second name. */
+        link: (source: string, path: string) => Promise<boolean>;
+        /** Remove one file or subtree. */
+        remove: (path: string) => Promise<boolean>;
+        /** Run an EXE relative to a read-only runtime with one separate writable work tree. Resolves at exit. */
+        start: (id: string, runtime: string, image: string, work: string, args?: string[]) => Promise<{
+            exitCode: number;
+            output: Uint8Array;
+        }>;
+        /** Check whether a launch with this ID is still pending. */
+        running: (id: string) => Promise<boolean>;
+        /** Stop the job and discard uncommitted changes. */
+        stop: (id: string) => Promise<boolean>;
+    };
     database: AppSqlStorage;
     remoteDatabases: {
         /** Offer to open Core's profile editor. A successful request still requires user configuration. */
