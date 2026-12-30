@@ -224,6 +224,105 @@ fails or is interrupted, launch the last verified version, repair the host or
 listing, and check again. A listing repair requires a higher index sequence.
 For a regression in the package itself, publish the fix as a higher app version.
 
+### Test external hosting with two signed snapshots
+
+Use the full catalog for this check. It exercises the publisher download
+confirmation, which is separate from the development update channel.
+Use a disposable Windows profile or VM with a test Core build configured for
+your index URL and the matching index public key. If you have Core build
+access, set `SNAP_CATALOG_URL` and `SNAP_CATALOG_PUBLIC_KEY` together before
+building. If you use a provided test build, agree on the URL and send its
+maintainer only the public key. The released client uses its own catalog feed.
+
+The PowerShell 7.4+ example below uses Node, Git and a checkout of this public
+repository. Run it from that checkout. Replace both HTTPS origins with
+test endpoints you control that use port 443 and valid TLS. The publisher
+box in Core identifies the second origin. The commands create local files
+and commits in a temporary directory.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$tools = (Resolve-Path scripts).Path
+$publisherOrigin = 'https://downloads.example.com'
+$indexUrl = 'https://catalog.example.com/snap-core-apps.catalog'
+$lab = Join-Path ([System.IO.Path]::GetTempPath()) ("snap-catalog-" + [guid]::NewGuid())
+$site = Join-Path $lab 'site'
+$registry = Join-Path $lab 'registry'
+$assets = Join-Path $lab 'assets'
+$publisherKey = Join-Path $lab 'publisher.pem'
+$indexKey = Join-Path $lab 'index.pem'
+$null = New-Item -ItemType Directory -Path $site, $registry, $assets
+node "$tools/snapp.mjs" app keygen $publisherKey
+node "$tools/snapp.mjs" app keygen $indexKey
+$indexPublicKey = node -e "const fs = require('node:fs'); const crypto = require('node:crypto'); console.log(crypto.createPublicKey(fs.readFileSync(process.argv[1])).export({format:'der',type:'spki'}).toString('base64'))" $indexKey
+git -C $registry init --quiet
+
+foreach ($sequence in 1, 2) {
+    $version = "1.0.$($sequence - 1)"
+    $name = "catalog-test-$version.snapp"
+    $package = Join-Path $site $name
+    @{
+        schemaVersion = 1
+        id = 'catalog-test'
+        name = 'Catalog Test'
+        version = $version
+        entry = 'index.html'
+        coreApi = @{ min = 1; max = 1 }
+        capabilities = @()
+    } | ConvertTo-Json | Set-Content (Join-Path $assets 'snapp.json')
+    "<!doctype html><meta charset=utf-8><title>Catalog Test</title><p>Version $version</p>" |
+        Set-Content (Join-Path $assets 'index.html')
+    $listing = Join-Path $lab "listing-$sequence.json"
+    @{
+        namespace = 'catalog-test'
+        description = 'External publisher fixture'
+        tags = @('test')
+        source = @{ kind = 'external'; url = "$publisherOrigin/$name" }
+    } | ConvertTo-Json | Set-Content $listing
+    node "$tools/snapp.mjs" app build $assets $publisherKey $package
+    $staging = Join-Path $lab "submission-$sequence"
+    $record = node "$tools/snapp.mjs" release prepare $package $publisherKey $listing $staging
+    $destination = Join-Path $registry $record
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $destination)
+    Copy-Item -LiteralPath (Join-Path $staging $record) -Destination $destination -Force
+    git -C $registry add -- entries
+    git -C $registry -c "core.hooksPath=$lab/no-hooks" -c user.name='Catalog Test' -c user.email=catalog-test@example.invalid -c commit.gpgSign=false commit --quiet -m "Test version $version"
+    Push-Location $registry
+    try {
+        Get-Content -Raw -LiteralPath $indexKey |
+            node "$tools/catalog.mjs" snapshot HEAD $sequence (Join-Path $site "snapshot-$sequence.catalog")
+    } finally {
+        Pop-Location
+    }
+}
+"Test artifacts: $site"
+"Core index URL: $indexUrl"
+"Core index public key: $indexPublicKey"
+```
+
+1. Upload `catalog-test-1.0.0.snapp` to the publisher origin, then serve
+   `snapshot-1.catalog` at the index URL. Refresh the catalog and start an
+   install. Cancel the publisher confirmation and check the publisher's
+   access log for zero requests for the package. Retry, approve once, and
+   open the installed app to see `Version 1.0.0`.
+2. Upload `catalog-test-1.0.1.snapp` at the listed URL, then serve
+   `snapshot-2.catalog` at the same index URL. Refresh the catalog. For the
+   integrity check, temporarily serve the version 1.0.0 bytes at the 1.0.1
+   package URL. Accept the external download and verify that Core refuses
+   the update and still opens version 1.0.0. Restore the exact 1.0.1 bytes
+   at that URL, retry and verify that the app now displays `Version 1.0.1`.
+   Disable caching on the test endpoints or purge intermediate caches between
+   responses so the client sees each change.
+3. Keep the same Core profile and serve `snapshot-1.catalog` again. Refresh
+   and verify Core keeps the last accepted snapshot. Installing the old
+   signed archive through **Catalog → From file** should also refuse the
+   downgrade. To publish a production fix, issue a higher app version and a
+   higher snapshot sequence.
+
+Remove the test files and TLS endpoints when finished. Upload only files from
+`site`. Keep both private keys out of Git and off the web servers.
+
 ## Request an SDK capability
 
 Use the permission-scoped SDK for every operation it supports. For an
