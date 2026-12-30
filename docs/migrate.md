@@ -10,6 +10,87 @@ author CLI at the files you ship. See [CLI setup](start.md) for prerequisites.
 | Server rendering using Web APIs | Bundled Fetch handler | HTML entry and `fetchEntry` |
 | Node or Electron desktop integration | Renderer plus SDK, with an optional Node backend | HTML and/or a declared backend entry |
 
+## Static SvelteKit package
+
+Use a separate build for Snap if your website uses server routes. This example
+uses SvelteKit 2, Vite and `@sveltejs/adapter-static` in an existing ESM
+project. Install the adapter as a development dependency. Keep the existing
+Svelte preprocessor and Vite plugin. Use a clean build directory.
+
+```js
+// svelte.config.js
+import adapter from "@sveltejs/adapter-static"
+
+export default {
+  kit: {
+    adapter: adapter({ fallback: "index.html" }),
+    router: { type: "hash" },
+    paths: { relative: false }
+  }
+}
+```
+
+Use a normal app.html with `<head>%sveltekit.head%</head>` and
+`<body><div>%sveltekit.body%</div></body>`. Hash mode runs entirely in the
+browser. Remove page-level SSR and prerender options from this build.
+Use these files for a minimal test:
+
+```svelte
+<!-- src/routes/+page.svelte -->
+<h1>Home</h1>
+<img src="/logo.svg" alt="Logo">
+<a href="#/settings">Settings</a>
+```
+
+```svelte
+<!-- src/routes/settings/+page.svelte -->
+<h1>Settings</h1>
+<img src="/logo.svg" alt="Logo">
+```
+
+Put a logo in `static/logo.svg`. Run `npx vite build`. The installed app
+allows scripts and CSS from its own package. Inline executable scripts,
+inline styles and external CDNs are blocked. Extract the generated Kit
+bootstrap **before signing**. Keep the script at its original DOM position
+because Kit uses document.currentScript. Inspect the output if Kit changes
+its bootstrap shape or emits inline styles. Avoid loading route data with
+fetch in a static package. Use the SDK broker for remote requests.
+
+```js
+// prepare-snap.mjs (outside build/)
+import { readFile, writeFile, copyFile } from "node:fs/promises"
+
+const html = await readFile("build/index.html", "utf8")
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+if (scripts.length !== 1) throw Error("Inspect the Kit bootstrap")
+const [tag, source] = scripts[0]
+const route = 'if (location.pathname === "/settings.html" && !location.hash) location.hash = "/settings";'
+await writeFile("build/boot.js", route + "\n" + source, { flag: "wx" })
+const page = html.replace(tag, () => '<script src="/boot.js"></script>')
+await writeFile("build/index.html", page)
+await writeFile("build/settings.html", page, { flag: "wx" })
+await copyFile("snap/snapp.json", "build/snapp.json")
+```
+
+Use `index.html` as the manifest entry, keep generated assets under the
+same build root, and omit the backend for this example. Run
+`node prepare-snap.mjs`, then `snapp doctor build` and
+`snapp app build build ../local.pem ../static-kit.snapp` with a
+[local signing key](start.md). Install the archive from a file in Core.
+The settings link should change the URL to `index.html#/settings`.
+From the focused owner, `await snapApp.windows.openChild("settings.html")`
+opens a separate packaged document. A hash route by itself is not a child
+entry. Use one physical HTML entry per distinct view on older hosts.
+
+For reload diagnostics, compare the installed URL, the CSP console and the
+first failed asset. Use hash navigation for route changes and ordinary reload
+for the current page. An isolated installed Electron probe passed startup,
+logo decoding, navigation, reload on Settings, the child entry and a second
+host loadURL on the same URL. A previous preview reported
+`ERR_NETWORK_ACCESS_REVOKED`. Record the host version, preview vs installed
+mode and navigation sequence if it recurs. That error alone does not establish
+a missing Internet permission or a need for unrestricted Node access.
+
 ## Add Snap files
 
 From your project directory:
