@@ -110,7 +110,7 @@ jobs:
             prefix="$HEAD_SHA"$'\t'
             [[ "$branch" == "$prefix"* ]] || exit 0
             branch="${branch#"$prefix"}"
-            [[ "$branch" == codex/catalog-* ]] || exit 0
+            [[ "$branch" != main ]] || exit 0
             ref="refs/heads/$branch"
             git check-ref-format "$ref" || exit 0
 

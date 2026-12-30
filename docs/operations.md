@@ -33,6 +33,9 @@ publisher updates the PR branch and the next validation uses the new base.
 On success the workflow logs the catalog commit SHA and closes the matching
 PR. GitHub displays it as closed because the workflow creates a catalog
 commit instead of importing the contributor branch's history.
+After acceptance, the bot cleans up same-repository submission branches
+regardless of name. It preserves main, branches used by open PRs and
+branches whose tip has changed since validation.
 The repository Actions event policy allows `pull_request_target` only for
 `.github/workflows/submissions.yml`. That workflow runs the base revision's
 validator and reads the submitted Git object as data.
