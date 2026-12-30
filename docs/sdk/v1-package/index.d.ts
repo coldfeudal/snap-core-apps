@@ -401,7 +401,7 @@ declare const snapApp: {
     /** Private request and event channel to this installed app's explicitly approved Node backend. */
     backend: {
         /** Current Node availability. A newly granted optional backend starts on the next launch. */
-        status: () => Promise<"starting" | "running" | "permission-required" | "denied" | "restart-required" | "failed" | "unavailable">;
+        status: () => Promise<"starting" | "running" | "permission-required" | "denied" | "restart-required" | "failed" | "workspace-unavailable" | "unavailable">;
         /** Call a named operation with bounded JSON data. Rejected if the backend is stopped or unavailable. */
         call: (method: string, value: BackendValue) => Promise<BackendValue>;
         /** Subscribe to this app's events. Returns an unsubscribe function. */
@@ -591,6 +591,11 @@ declare const snapApp: {
     /** Use the installed or development profile's private SQLite database. One operation at a time per profile. */
     /** Windows only. Requires an explicit native-runtime grant in an installed main window. */
     runtime: {
+        /** Main-window launch context and native approval. Workspace review applies only to the current snapshot. */
+        access: () => Promise<{
+            mode: "workspace" | "installed";
+            status: "unavailable" | "approved" | "review-required" | "denied" | "permission-required";
+        }>;
         /** Stream one file at a time in sequential chunks up to 1 MiB. True after atomic SHA-256 publication. */
         write: (path: string, hash: string, size: number, offset: number, bytes: Uint8Array) => Promise<boolean>;
         /** Read up to 1 MiB at offset. An absent asset returns null. */
