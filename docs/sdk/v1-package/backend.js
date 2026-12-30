@@ -143,6 +143,13 @@ var activePort;
 var receiveCall;
 var server;
 var watching = false;
+var beforeStop;
+function onBeforeStop(handler) {
+  beforeStop = handler;
+  return () => {
+    if (beforeStop === handler) beforeStop = void 0;
+  };
+}
 function watchParent() {
   if (watching) return;
   const channel = process.parentPort;
@@ -163,7 +170,22 @@ function watchParent() {
     port.once("close", () => {
       activePort = void 0;
     });
-    port.on("message", ({ data: data2 }) => {
+    port.on("message", async ({ data: data2 }) => {
+      if (data2?.type === "before-stop") {
+        const reply = (state) => port.postMessage({ type: "stop-reply", token: data2.token, state });
+        try {
+          const work = beforeStop?.(data2.reason, data2.seconds);
+          if (work) {
+            reply("waiting");
+            await work;
+          }
+        } catch {
+          console.error("App shutdown handler failed");
+        } finally {
+          reply("done");
+        }
+        return;
+      }
       if (receiveCall) receiveCall(data2);
       else if (data2?.type === "call" && Number.isSafeInteger(data2.id)) {
         port.postMessage({ type: "failure", id: data2.id });
@@ -217,6 +239,7 @@ function serveBackend(contract, handlers) {
 }
 export {
   defineBackendContract,
+  onBeforeStop,
   serveBackend,
   serveWebApp
 };

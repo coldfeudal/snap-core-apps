@@ -1,6 +1,7 @@
 # Test a signed app in a disposable profile
 
-Use the exported **Snap Core author runtime** for the Core build you want to
+Download the [0.1.11 author runtime](https://github.com/coldfeudal/snap-core-releases/releases/download/v0.1.11/snap-author-runtime-0.1.11.zip)
+or use the exported **Snap Core author runtime** for the Core build you want to
 test. Check its `package.json` for the required stock Electron version.
 The export is a separate artifact maintained by Snap Core. The installed
 Snap Core executable does not accept scenario commands. The author runtime

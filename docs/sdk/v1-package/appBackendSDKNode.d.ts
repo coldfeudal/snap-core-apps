@@ -8,6 +8,8 @@ type WebAppServer = {
     readonly listening: boolean;
     emit(event: string, ...args: unknown[]): boolean;
 };
+type StopHandler = (reason: "stop" | "update" | "remove", seconds: number) => void | Promise<void>;
+export declare function onBeforeStop(handler: StopHandler): () => void;
 /** Attach a Node HTTP server to Core's private transport. Leave it unbound and do not call listen(). */
 export declare function serveWebApp(httpServer: WebAppServer): void;
 /** Register the signed backend's operations on one private Core channel. Call once at startup. */

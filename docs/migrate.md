@@ -91,6 +91,48 @@ host loadURL on the same URL. A previous preview reported
 mode and navigation sequence if it recurs. That error alone does not establish
 a missing Internet permission or a need for unrestricted Node access.
 
+## Custom title bars and child windows
+
+In an installed Electron app, set `"window": { "frame": "none" }` in
+`snapp.json` for the main window. For a child, pass `{ frame: "none" }`
+as the second argument to `snapApp.windows.openChild`. Ship a working
+close button in both. Keep a native frame on hosts without the controls
+you need. The contained WebView2 bridge only offers basic open and close.
+Core 0.1.11 adds the following controls to the Electron host.
+
+```js
+function connectTitleBar(bar) {
+  const w = window.snapApp.windows
+  const toggle = bar.querySelector("[data-toggle]")
+  const render = maximized => {
+    toggle.textContent = maximized ? "Restore" : "Maximize"
+  }
+  bar.querySelector("[data-close]").onclick = () => w.close()
+  if (!w.onMaximized || !w.isMaximized || !w.minimize || !w.maximize || !w.unmaximize) {
+    toggle.hidden = bar.querySelector("[data-minimize]").hidden = true
+    return () => {}
+  }
+  bar.querySelector("[data-minimize]").onclick = () => w.minimize()
+  toggle.onclick = async () => (await w.isMaximized()) ? w.unmaximize() : w.maximize()
+  const off = w.onMaximized(render)
+  w.isMaximized().then(render)
+  return off
+}
+```
+
+Call the returned unsubscribe function on teardown.
+Hide the maximize button on children and fixed-size views. Each command
+applies to the calling window. A false result means Core declined the action.
+
+To reuse a view, pass a stable key as the fourth argument.
+For example, `await snapApp.windows.openChild("settings.html", { frame: "none" }, { tab: "audio" }, "preferences")`
+opens or reuses the owner's settings window. Subscribe with
+`onLaunchData(handler)` and read the initial payload with `await launchData()`
+on the child's `snapApp.windows`. Validate data before use. Store preferences
+with `snapApp.data` and use a same-origin `BroadcastChannel` to signal reloads.
+Keep network transfer handles in the main window. Check optional methods
+before use on older versions.
+
 ## Add Snap files
 
 From your project directory:
@@ -281,7 +323,7 @@ The installed Electron package host streams audio and video and supports
 single byte ranges for seeking. The per-file package limit is 16 MiB. Use a
 WebM with VP9 for the verified playback path and keep seek points in the
 encoded file. Check other codecs on your target platform. This streaming
-support is scheduled for a Core release after 0.1.10.
+support requires Core 0.1.11 or later.
 
 For downloaded artwork, use the SDK broker and draw the result onto a canvas.
 Keep the renderer's Content Security Policy in place. Declare the exact HTTPS
@@ -371,8 +413,7 @@ Pin the published `@coldfeudal/snap-app-sdk` version for your minimum supported
 Core release. The package version identifies the Core release that generated
 the SDK. `coreApi` sets the protocol compatibility range. Feature-detect
 `snapApp.backend.status` for older releases and other hosts. The `starting`
-state and startup-failure fallback require a Core build with the backend
-lifecycle changes after 0.1.10.
+state and startup-failure fallback require Core 0.1.11 or later.
 
 Render the base UI first. For optional features that need Node, read the
 status and explain the next action. Use the same refresh after requesting
