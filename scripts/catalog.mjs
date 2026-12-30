@@ -146,7 +146,7 @@ function parseAppSqliteLimits(value) {
 function validAppSqlDatabaseName(value) {
   return typeof value === "string" && /^[a-z][a-z0-9_-]{0,62}$/.test(value);
 }
-var desktopPermissions = ["tray", "awake", "content-shortcuts", "taskbar-icon", "taskbar-attention", "processes", "process-details", "system-traffic"];
+var desktopPermissions = ["tray", "awake", "content-shortcuts", "taskbar-icon", "taskbar-attention", "processes", "process-details", "clipboard-write", "clipboard-write-children", "system-traffic"];
 var databaseEngines = {
   postgres: { label: "PostgreSQL", port: 5432 },
   mysql: { label: "MySQL / MariaDB", port: 3306 },
@@ -376,7 +376,7 @@ function parseManifest(value) {
     throw new Error("shutdownTimeoutSeconds must be an integer from 5 through 120");
   }
   const desktop = value.desktopPermissions;
-  if (desktop !== void 0 && (!Array.isArray(desktop) || !desktop.length || desktop.length > desktopPermissions.length || desktop.some((permission) => !isDesktopPermission(permission)) || desktop.includes("process-details") && !desktop.includes("processes") || new Set(desktop).size !== desktop.length)) throw new Error("Invalid desktop permissions");
+  if (desktop !== void 0 && (!Array.isArray(desktop) || !desktop.length || desktop.length > desktopPermissions.length || desktop.some((permission) => !isDesktopPermission(permission)) || desktop.includes("clipboard-write-children") && !desktop.includes("clipboard-write") || desktop.includes("process-details") && !desktop.includes("processes") || new Set(desktop).size !== desktop.length)) throw new Error("Invalid desktop permissions");
   function registrationNames(input, resolve, field) {
     if (input === void 0) return void 0;
     if (!Array.isArray(input) || !input.length || input.length > 4 || new Set(input).size !== input.length || input.some((value2) => resolve(value2) === void 0)) throw new Error("Invalid " + field);
