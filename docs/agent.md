@@ -1,5 +1,8 @@
 # Build and verify an app with automation
 
+Write catalog pull request titles and descriptions in English. Keep the app name
+and localized listing text in their original languages. See [publication](publish.md#publish-a-listing).
+
 Choose [New app](start.md) or [Existing project](migrate.md). The public CLI and
 SDK supply the build contract. You can work without a Core source checkout.
 

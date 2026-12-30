@@ -272,6 +272,8 @@ secrets, private URLs and personal information from logs and repro code.
    Create a branch in your fork from the catalog's current `main`, commit only
    that JSON file, and open a PR from your branch to
    `coldfeudal/snap-core-apps:main`. Choose any branch name in your fork.
+   Write the PR title and description in English for new listings, updates and
+   withdrawals. Keep the published app name and localized metadata as supplied.
    If the workflow reports that the base revision moved, sync your branch
    with the catalog's `main` and push again. On acceptance, the workflow logs
    the catalog commit and closes the PR. The listing appears in
