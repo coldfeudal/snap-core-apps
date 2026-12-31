@@ -34,8 +34,10 @@ and handle denial and revocation. A declaration alone does not grant access.
 Open a packaged view with `snapApp.popup.open()`. The view measures the
 visible panel with `snapApp.popup.measure(width, height, { gap, insets })`.
 Sizes and offsets are in DIP. Core returns the side, panel and window bounds,
-plus the effective per-edge shadow insets. Keep the viewport transparent and
-position the panel at those insets. The shadow passes pointer events through.
+plus the effective per-edge shadow insets. An anchor spanning displays uses
+the work area containing most of the visible anchor. Keep the viewport
+transparent and position the panel at those insets. Pointer events pass through
+the shadow.
 The app renders its own controls and returns a selection with `popup.finish()`.
 
 ## Isolated processes and storage
