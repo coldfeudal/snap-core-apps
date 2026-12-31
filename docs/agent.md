@@ -3,6 +3,10 @@
 Write catalog pull request titles and descriptions in English. Keep the app name
 and localized listing text in their original languages. See [publication](publish.md#publish-a-listing).
 
+Check the [capability index](capabilities.md) before choosing an API.
+Follow the method link for its signature and review the matching grant.
+Check optional methods on the target Core build.
+
 Choose [New app](start.md) or [Existing project](migrate.md). The public CLI and
 SDK supply the build contract. You can work without a Core source checkout.
 

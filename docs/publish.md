@@ -2,6 +2,8 @@
 
 [Create an app](start.md) · [Port a project](migrate.md) · [Automation checklist](agent.md)
 
+See [capabilities by task](capabilities.md) for SDK methods and integration guides.
+
 ## Author CLI
 
 With Node.js 22.12 or later, install the `snapp` command directly from the
@@ -179,6 +181,36 @@ alongside the workspace with the same ID and has separate data and grants.
 The workspace retains SDK data when reopened with the same file or site origin.
 Restart it after changing `snapp.json`. Closing it releases its windows and
 watcher. After restarting Core, start the workspace explicitly from settings.
+
+### External workspace launch
+
+In **App development → External launch**, enable external launch and copy the
+profile's launch key. Put the key and launch parameters in a private local JSON
+file and call the Core executable directly. The request filename must be
+absolute. Run the command from a development tool or a local script.
+
+```powershell
+& "C:\Program Files\Snap Core\Snap Core.exe" --snap-dev -- "D:\dev\request.json"
+```
+
+```json
+{
+  "key": "replace with the copied snapp_ key",
+  "directory": "D:\\dev\\my-app",
+  "entry": "index.html",
+  "watch": "**/*.js"
+}
+```
+
+For a dev server, supply `server` as its URL and omit `entry` and `watch`.
+Use `"directory": ""` for a server without a manifest. For a local manifest
+entry point, omit `entry`. Set `"approveRequested": true` to approve the
+declared permissions eligible for workspace approval. Requests default to
+ordinary permission prompts. Native runtime review still requires the
+interactive development page. The usual workspace sandbox, global permission
+policy and single active workspace limit apply.
+
+Keep the request file available until the workspace opens. Never commit the key.
 
 ### Package a local installation
 
@@ -567,10 +599,17 @@ the same app ID, publisher key and catalog record path.
 ## Test encrypted invitations
 
 The invitation CLI works with Node.js 22.12 or later and uses the signed
-`.snapp` from the packer. This workflow installs via **Catalog → From file**
-after the recipient decrypts the package locally. It covers the author
-workflow while catalog discovery, automatic encrypted updates and
-`snapp://` imports are planned in Core.
+`.snapp` from the packer.
+
+Send the key or `.snapp-invite` file privately. For catalog discovery,
+publish the signed access record. The public index exposes an opaque ID,
+publisher, revision and encrypted asset locations, sizes and digests.
+Recipients open **Catalog → Invitations** to verify access and install.
+Reopen the invitation to check for updates. Revocation blocks future access
+through Core. Recipients can keep previously decrypted files.
+
+For a standalone transfer, decrypt locally and use **Catalog → From file**
+with the resulting `.snapp`.
 
 ```sh
 node scripts/invite-app.mjs init ../private/timer.snapp-invites.json ../timer-1.0.0.snapp

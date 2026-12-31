@@ -61,7 +61,7 @@ profile and no desktop shortcut. The CLI cleans up after exit. Windows timeout
 handling terminates the current process tree. A temporary profile cannot
 contain unrestricted Node code or undo writes outside the profile.
 
-## Schema 2 with Core 0.1.12
+## Schema 2
 
 Use the separate runtime above. Schema 1 still runs existing main-window
 scenarios. Set `"schema": 2` for the steps below. The host resolves a child

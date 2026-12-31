@@ -74,9 +74,11 @@ payload. The payload is an ASCII format marker followed by gzip-compressed
 UTF-8 JSON. The marker is `SNAPCAT` followed by the decimal schema number.
 The JSON contains `schema`, monotonic `sequence` and `entries`. The
 publisher picks the minimum schema that preserves the included fields.
-Publish a compatible Core release before accepting the first localized
-public record, which requires schema 11. Stable Core 0.1.1 uses schema 5
-and reports a catalog load error for the two-digit format marker.
+Check reader support before merging records that increase the schema.
+Localized listings require schema 11 or higher. For SDK changes, verify
+the public installer, publish matching types and guides, check the
+[capability index](capabilities.md) links and add public documentation
+commit links to the Core release notes.
 
 `snapshot-legacy` generates a separately signed export that uses the
 `default` metadata values. The remaining fields still determine the

@@ -98,16 +98,16 @@ In an installed Electron app, set `"window": { "frame": "none" }` in
 as the second argument to `snapApp.windows.openChild`. Ship a working
 close button in both. Keep a native frame on hosts without the controls
 you need. The contained WebView2 bridge only offers basic open and close.
-Core 0.1.12 adds `snapApp.windows.openChildResult(entry, options, data, key)`.
-The existing `openChild` still returns a boolean. The new method returns
+Use `snapApp.windows.openChildResult(entry, options, data, key)` for detailed results.
+`openChild` returns a boolean. `openChildResult` returns
 `opened` for a new or reused window, `invalid-data` for an invalid payload,
 `invalid-request` for invalid options, entry syntax or key, `capacity` for
 the window cap, `throttled` for creation rate limits and `denied` for other
 refusals such as a missing page. Omit absent fields, including nested fields.
 For example, use `mods === undefined ? { id } : { id, mods }`. See the
-[host-side window checks](test.md#schema-2-with-core-0112).
+[host-side window checks](test.md#schema-2).
 
-Core 0.1.11 adds the following controls to the Electron host.
+Use these controls in an Electron window with a custom title bar.
 
 ```js
 function connectTitleBar(bar) {

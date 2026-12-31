@@ -298,10 +298,87 @@ export type NotificationPayload = {
     }[];
 };
 
+export type AppDialogActionColors = {
+    background?: string;
+    border?: string;
+};
+
+export type AppDialogColors = AppDialogActionColors & {
+    primary?: string;
+    error?: string;
+};
+
 export type AppDialogRequest = {
     html: string;
-    actions: NonNullable<NotificationPayload["actions"]>;
+    actions: (NonNullable<NotificationPayload["actions"]>[number] & {
+        colors?: AppDialogActionColors;
+    })[];
+    colors?: AppDialogColors;
 };
+
+export type AppDialogFrame = {
+    html: string;
+    css?: string;
+    /** Package-relative UTF-8 stylesheet, up to 64 KiB. Requires Core 0.1.15. */
+    cssFile?: string;
+    height?: number;
+};
+
+export type AppDialogField = {
+    name: string;
+    label: string;
+    required?: boolean;
+} & ({
+    type: "input" | "textarea";
+    value?: string;
+    placeholder?: string;
+    maxLength?: number;
+} | {
+    type: "checkbox";
+    checked?: boolean;
+} | {
+    type: "select";
+    options: {
+        label: string;
+        value: string;
+    }[];
+    value?: string;
+    placeholder?: string;
+});
+
+export type AppDialogBlock = {
+    type: "text";
+    text: string;
+} | {
+    type: "space" | "divider";
+    size?: "sm" | "md" | "lg";
+} | ({
+    type: "iframe";
+} & AppDialogFrame) | {
+    type: "fields";
+    fields: AppDialogField[];
+    shape?: "square" | "round";
+    compact?: boolean;
+};
+
+export type AppDialogFormRequest = (AppDialogFrame | {
+    content: AppDialogBlock[];
+}) & {
+    colors?: AppDialogColors & {
+        fieldBackground?: string;
+        fieldBorder?: string;
+    };
+};
+
+export type AppDialogFormData = [name: string, value: string][];
+
+export type AppDialogContent = AppDialogRequest | {
+    form: true;
+    content: AppDialogBlock[];
+    colors?: AppDialogFormRequest["colors"];
+};
+
+export type AppDialogResult = string | AppDialogFormData | null;
 
 export type AppRequest = {
     apiVersion: 1;
@@ -441,6 +518,12 @@ declare const snapApp: {
      * Shares the plain alert rate limit.
      */
     dialog: (request: AppDialogRequest) => Promise<string | null>;
+    /**
+     * Show text, Vibrant fields and an optional static iframe (always last) from Core 0.1.15.
+     * Returns ordered name/value pairs on Apply or null on dismissal or rejection.
+     * The original HTML form shorthand works from 0.1.14.
+     */
+    dialogForm: (request: AppDialogFormRequest) => Promise<AppDialogFormData | null>;
     /**
      * Request a declared capability. Resolves true for an active or newly approved grant.
      * Temporary grants expire when the main window closes. Core rate-limits repeated prompts.

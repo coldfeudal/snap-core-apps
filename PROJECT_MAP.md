@@ -9,6 +9,8 @@
 - `docs/`
   - `start.md` — Offline starter, first launch and signing.
   - `migrate.md` — Static, SPA, Fetch and Node migration paths.
+  - `capabilities.md` — Task index and SDK links.
+  - `dialogs.md` — Dialog actions, content blocks and form results.
   - `agent.md` — Project entry points and automation checks.
   - `publish.md` — App authors' package and submission guide.
   - `test.md` — Signed app scenarios with the exported author runtime.
