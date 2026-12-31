@@ -53,6 +53,11 @@ verified objects where the filesystem supports hard links and keeps them
 available while the job runs. The launch result reports committed bytes and
 initial temporary copy costs separately.
 
+When a program needs canonical paths (e.g. Java `Path.toRealPath()`), use
+`runtime.start(id, "tools", "bin/java.exe", work, ["-jar", "../runtime/app.jar"], { canonicalPaths: true })`.
+This reserves a temporary Windows drive visible in the user session. Launch
+fails if no letter is available. Use relative paths across runs.
+
 ## Compatibility
 
 `version` identifies your release. The inclusive `coreApi.min`–`coreApi.max`
