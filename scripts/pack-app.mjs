@@ -387,7 +387,7 @@ function parseAppWindowOptions(value, child) {
   }
   const { frame, transparent, hitTestGutter, width, height, placement, resizable } = value;
   const dimension = (size, minimum) => size === void 0 || typeof size === "number" && Number.isInteger(size) && size >= minimum && size <= 4096;
-  if (frame !== void 0 && frame !== "native" && frame !== "none" || transparent !== void 0 && typeof transparent !== "boolean" || transparent && frame !== "none" || hitTestGutter !== void 0 && (!transparent || typeof hitTestGutter !== "number" || !Number.isInteger(hitTestGutter) || hitTestGutter < 0 || hitTestGutter > 64) || !dimension(width, 320) || !dimension(height, 200) || placement !== void 0 && placement !== "display-center" && !(child && placement === "owner-center") || resizable !== void 0 && typeof resizable !== "boolean") throw new Error("Invalid app window options");
+  if (frame !== void 0 && frame !== "native" && frame !== "none" || transparent !== void 0 && typeof transparent !== "boolean" || transparent && frame !== "none" || hitTestGutter !== void 0 && (!transparent || typeof hitTestGutter !== "number" || !Number.isInteger(hitTestGutter) || hitTestGutter < 0 || hitTestGutter > 100) || !dimension(width, 320) || !dimension(height, 200) || placement !== void 0 && placement !== "display-center" && !(child && placement === "owner-center") || resizable !== void 0 && typeof resizable !== "boolean") throw new Error("Invalid app window options");
   return {
     ...frame !== void 0 ? { frame } : {},
     ...transparent ? { transparent, hitTestGutter } : {},

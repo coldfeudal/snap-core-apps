@@ -288,7 +288,7 @@ function parseAppWindowOptions(value, child) {
   }
   const { frame, transparent, hitTestGutter, width, height, placement, resizable } = value;
   const dimension = (size, minimum) => size === void 0 || typeof size === "number" && Number.isInteger(size) && size >= minimum && size <= 4096;
-  if (frame !== void 0 && frame !== "native" && frame !== "none" || transparent !== void 0 && typeof transparent !== "boolean" || transparent && frame !== "none" || hitTestGutter !== void 0 && (!transparent || typeof hitTestGutter !== "number" || !Number.isInteger(hitTestGutter) || hitTestGutter < 0 || hitTestGutter > 64) || !dimension(width, 320) || !dimension(height, 200) || placement !== void 0 && placement !== "display-center" && !(child && placement === "owner-center") || resizable !== void 0 && typeof resizable !== "boolean") throw new Error("Invalid app window options");
+  if (frame !== void 0 && frame !== "native" && frame !== "none" || transparent !== void 0 && typeof transparent !== "boolean" || transparent && frame !== "none" || hitTestGutter !== void 0 && (!transparent || typeof hitTestGutter !== "number" || !Number.isInteger(hitTestGutter) || hitTestGutter < 0 || hitTestGutter > 100) || !dimension(width, 320) || !dimension(height, 200) || placement !== void 0 && placement !== "display-center" && !(child && placement === "owner-center") || resizable !== void 0 && typeof resizable !== "boolean") throw new Error("Invalid app window options");
   return {
     ...frame !== void 0 ? { frame } : {},
     ...transparent ? { transparent, hitTestGutter } : {},
@@ -846,6 +846,12 @@ function orderedManifest(manifest) {
 }
 
 // scripts/catalog-admin.ts
+var preCatalogPublishers = /* @__PURE__ */ new Map([
+  ["snap-sdk-stress", {
+    namespace: "coldfeudal",
+    publisher: "8e8035362ec7dbe01852dccc6bed7a36d24318338f4362022e601484e21d5f2f"
+  }]
+]);
 var recordLimit = 32 * 1024;
 var catalogLimit = 1e4;
 var domain = "SNAP-CATALOG-PUBLISHER-1\0";
@@ -875,10 +881,9 @@ function catalogFiles(commit, directory) {
 }
 function normalize(value) {
   const entry = parseCatalogEntry(value);
-  if (entry.id === "snap-sdk-stress") {
-    if (entry.namespace !== "coldfeudal" || entry.publisher !== "8e8035362ec7dbe01852dccc6bed7a36d24318338f4362022e601484e21d5f2f") {
-      throw new Error("The bundled SDK example ID is reserved for its original publisher.");
-    }
+  const reserved = preCatalogPublishers.get(entry.id);
+  if (reserved && (entry.namespace !== reserved.namespace || entry.publisher !== reserved.publisher)) {
+    throw new Error("This app ID is reserved for its original publisher.");
   }
   return entry;
 }

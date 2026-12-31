@@ -233,10 +233,24 @@ type PopupRect = {
     height: number;
 };
 
+export type PopupMeasureOptions = {
+    insets?: Partial<PopupInsets>;
+    gap?: number;
+};
+
+export type PopupInsets = {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+};
+
 export type PopupPlacement = {
     side: "top" | "bottom";
     bounds: PopupRect;
     available: PopupRect;
+    windowBounds: PopupRect;
+    insets: PopupInsets;
 };
 
 export type AppWindowOptions = {
@@ -638,7 +652,8 @@ declare const snapApp: {
             width: number;
             height: number;
         }, side?: "top" | "bottom", data?: BackendValue) => Promise<BackendValue>;
-        measure: (width: number, height: number) => Promise<PopupPlacement | null>;
+        /** Measure the visible panel in DIP. Optional shadow insets and anchor gap are in DIP. */
+        measure: (width: number, height: number, options?: PopupMeasureOptions) => Promise<PopupPlacement | null>;
         reveal: () => Promise<boolean>;
         finish: (value?: BackendValue) => void;
         onDismiss: (callback: () => void | Promise<void>) => () => void;
@@ -715,6 +730,8 @@ declare const snapApp: {
         list: (path: string) => Promise<string[]>;
         /** Reuse the current immutable contents at a second name. */
         link: (source: string, path: string) => Promise<boolean>;
+        /** Link only if the destination has the expected digest, or is absent when expectedDigest is null. */
+        linkIf: (source: string, path: string, expectedDigest: string | null) => Promise<boolean>;
         /** Remove one file or subtree. */
         remove: (path: string) => Promise<boolean>;
         /** Run an EXE, BAT, CMD or PS1 relative to a read-only runtime with one separate writable work tree. Resolves at exit. */
