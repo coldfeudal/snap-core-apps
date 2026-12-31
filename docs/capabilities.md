@@ -46,7 +46,10 @@ Choose a read-only runtime and a distinct writable root for each process.
 committed digest counts once. Use `runtime.linkIf()` with `null` to seed a
 missing name or an old digest to replace a known shared revision. A modified
 destination stays intact. A write publishes new bytes for its destination.
-Core currently stages a separate temporary copy for each process.
+Each job gets a private writable work tree. Its read-only runtime view shares
+verified objects where the filesystem supports hard links and keeps them
+available while the job runs. The launch result reports committed bytes and
+initial temporary copy costs separately.
 
 ## Compatibility
 

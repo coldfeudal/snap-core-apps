@@ -734,10 +734,15 @@ declare const snapApp: {
         linkIf: (source: string, path: string, expectedDigest: string | null) => Promise<boolean>;
         /** Remove one file or subtree. */
         remove: (path: string) => Promise<boolean>;
-        /** Run an EXE, BAT, CMD or PS1 relative to a read-only runtime with one separate writable work tree. Resolves at exit. */
+        /** Run an EXE, BAT, CMD or PS1 in separate runtime and work trees. Storage reports logical bytes at launch. */
         start: (id: string, runtime: string, image: string, work: string, args?: string[]) => Promise<{
             exitCode: number;
             output: Uint8Array;
+            storage: {
+                persistentBytes: number;
+                temporaryRuntimeBytes: number;
+                temporaryWorkBytes: number;
+            };
         }>;
         /** Check whether a launch with this ID is still pending. */
         running: (id: string) => Promise<boolean>;
