@@ -1,5 +1,7 @@
 # Port an existing project to Snap Core
 
+Use the [capability index](capabilities.md) to find SDK methods and permission requirements.
+
 Keep your existing development workflow. Add a Snap manifest and point the
 author CLI at the files you ship. See [CLI setup](start.md) for prerequisites.
 

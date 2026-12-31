@@ -1,5 +1,7 @@
 # Your first Snap Core app
 
+Use the [capability index](capabilities.md) to find SDK methods and permission requirements.
+
 Use Snap Core and Node.js 22.12 or later. Install the author CLI once with
 `npm install -g github:coldfeudal/snap-core-apps` (requires Git). Alternatively,
 download the public catalog source, run `npm ci` there and use
