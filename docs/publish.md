@@ -15,13 +15,12 @@ snapp
 snapp --help
 snapp app build ./dist ./publisher.pem ./timer.snapp
 snapp release prepare ./timer.snapp ./publisher.pem ./listing.json ./submission
-snapp invite encrypt ./private/timer.snapp-invites.json ./timer.snapp ./publisher.pem ./release
 ```
 
 In an interactive terminal, run `snapp` without arguments to choose an
 operation and enter its inputs one at a time. Enter paths without quotes in
 the menu. Use subcommands and arguments in shell scripts or CI. Each group
-has its own help, for example `snapp invite --help`. To run from a checkout
+has its own help, for example `snapp app --help`. To run from a checkout
 after `npm ci`, use `npm run snapp -- app inspect ./timer.snapp`.
 
 Run the standalone `node scripts/*.mjs` commands from a catalog checkout.
@@ -564,7 +563,7 @@ signed catalog is published. Installed copies remain available.
 
 App IDs are globally unique across publishers. The catalog
 reserves 32 lowercase hexadecimal characters, alone or followed by a hyphen,
-for invitation routing.
+for legacy link compatibility.
 
 The app ID is bound to the publisher namespace and signing key. Recover a
 lost signing key from backup or recover access to the publisher account
@@ -596,79 +595,6 @@ the prepared record. Copy that one record into your catalog fork and open a
 PR. An update uses a higher package version, a fresh staging directory and
 the same app ID, publisher key and catalog record path.
 
-## Test encrypted invitations
+## Share a GitHub release
 
-The invitation CLI works with Node.js 22.12 or later and uses the signed
-`.snapp` from the packer.
-
-Send the key or `.snapp-invite` file privately. For catalog discovery,
-publish the signed access record. The public index exposes an opaque ID,
-publisher, revision and encrypted asset locations, sizes and digests.
-Recipients open **Catalog → Invitations** to verify access and install.
-Reopen the invitation to check for updates. Revocation blocks future access
-through Core. Recipients can keep previously decrypted files.
-
-For a standalone transfer, decrypt locally and use **Catalog → From file**
-with the resulting `.snapp`.
-
-```sh
-node scripts/invite-app.mjs init ../private/timer.snapp-invites.json ../timer-1.0.0.snapp
-node scripts/invite-app.mjs issue ../private/timer.snapp-invites.json alice
-node scripts/invite-app.mjs export ../private/timer.snapp-invites.json alice ../private/alice.snapp-invite
-node scripts/invite-app.mjs encrypt ../private/timer.snapp-invites.json ../timer-1.0.0.snapp ../publisher.pem ../release-1
-```
-
-Create the private directory outside the checkout and keep it accessible
-only to the publisher. Back up the local state and signing key. The state
-contains the stable routing ID and active invitation secrets. Reuse it for
-every release of the same app. Starting a new state file creates a different
-routing ID. Send each invitation file privately
-to its recipient. The release output holds two files with opaque filenames.
-Upload those files to an existing GitHub Release in your binaries repository
-with `upload`, or upload them together to your own HTTPS host.
-
-```sh
-node scripts/invite-app.mjs upload ../release-1/<revision>.access.json owner/binaries preview-1
-node scripts/invite-app.mjs decrypt alice.snapp-invite <revision>.access.json timer.snapp
-```
-
-Recipients download both files into the same directory. To withdraw access,
-run `revoke <state.snapp-invites.json> alice`, then run `encrypt` again with
-a new output directory and upload the new pair. Each encryption creates a
-fresh content key, so remaining recipients can use their previous invitation
-files and the removed invitation cannot decrypt the new pair. Old assets
-already obtained by a recipient can still be opened and redistributed.
-
-### Include a localized listing
-
-For a Core build with invitation access format 2 support, use
-`snapp invite encrypt-listing STATE PACKAGE KEY OUTPUT LISTING`. `LISTING`
-is a JSON file such as:
-
-```json
-{
-  "name": { "default": "Timer", "en-GB": "Timer" },
-  "description": { "default": "A desktop timer", "en-GB": "A desktop timer" },
-  "image": "cover.png",
-  "screenshots": [
-    { "thumbnail": "preview.png", "image": "screenshot.png", "caption": "Main window" }
-  ]
-}
-```
-
-Only `name` and `description` are required. The default name matches
-`snapp.json`. Use plain values or objects with a `default` and BCP 47
-locale keys for the name, description, cover, screenshot list and captions.
-Paths are relative to the listing file. Use PNG files with a cover up to
-512 KiB and 1024 × 1024 px, up to six screenshots per locale, thumbnails up
-to 256 KiB and 640 × 480 px, and full images up to 3 MiB and 2560 × 1600 px.
-The encrypted access file is limited to 128 KiB. Upload from the generated
-directory using an opaque release tag. The upload includes the encrypted
-package, media and access file. Recipients using manual `decrypt` need only
-the access and package files.
-
-The access file exposes the publisher's verification key, opaque IDs and
-the number of active invitations. The title, real app ID, version and optional listing are
-inside authenticated encrypted metadata. Use opaque tags and release titles
-when those details should stay private. The hosting account and asset sizes
-are still visible to anyone who can view the release.
+Send a signed package link using `snapp://app?url=owner/repo` or append the URL-encoded HTTPS GitHub release asset address after `snapp://app?url=`. A repository selects the latest stable release and requires a single .snapp file. A direct download URL selects an exact asset. Core opens a review form. Public files need no token. For private repositories the recipient can enter a fine-grained GitHub token with read-only Contents on the chosen repository. Keep credentials out of shared links. A recipient can also install a local signed .snapp file.

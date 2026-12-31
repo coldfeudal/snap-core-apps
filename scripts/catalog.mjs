@@ -520,7 +520,7 @@ var MAX_APP_FILE_BYTES = 16 * 1024 * 1024;
 var MAX_APP_ICON_BYTES = 512 * 1024;
 
 // electron/catalogContract.ts
-var invitationRoutePrefix = /^[a-f0-9]{32}(?:-|$)/;
+var reservedRoutePrefix = /^[a-f0-9]{32}(?:-|$)/;
 function catalogLocalized(value, locale) {
   if (typeof value !== "object" || !value || !Object.hasOwn(value, "default")) return value;
   const variants = value;
@@ -559,9 +559,6 @@ var MAX_CATALOG_SCHEMA = CATALOG_MIRROR_SCHEMA;
 var CATALOG_LOCALE_SCHEMA = 11;
 var CATALOG_WEBP_SCHEMA = 12;
 var maxCatalogLocaleVariants = 32;
-var MAX_CATALOG_INVITATIONS = 4096;
-var MAX_INVITATION_ACCESS_BYTES = 128 * 1024;
-var opaqueId = /^[a-f0-9]{32}$/;
 var catalogScreenshotLimits = {
   count: 6,
   thumbnail: { bytes: 256 * 1024, width: 640, height: 480 },
@@ -758,7 +755,7 @@ function parseCatalogEntry(value, schema = MAX_CATALOG_SCHEMA) {
     capabilities: [],
     entry: "index.html"
   });
-  if (invitationRoutePrefix.test(id)) throw new Error("ID \u0437\u0430\u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u043E\u0432\u0430\u043D \u0434\u043B\u044F \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0439.");
+  if (reservedRoutePrefix.test(id)) throw new Error("\u0417\u0430\u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u043F\u0440\u0435\u0444\u0438\u043A\u0441 ID.");
   if (row.runtime !== "sandbox" && (schema < 6 || row.runtime !== "hybrid") || typeof row.bytes !== "number" || !Number.isSafeInteger(row.bytes) || row.bytes <= 0 || row.bytes > MAX_APP_PACKAGE_BYTES || !Array.isArray(row.tags) || row.tags.length > 12) {
     throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   }
@@ -807,32 +804,6 @@ function parseCatalogEntry(value, schema = MAX_CATALOG_SCHEMA) {
     }
   };
 }
-function parseCatalogInvitation(value) {
-  const row = object(value, ["id", "publisher", "revision", "access"]);
-  if (typeof row.revision !== "number" || !Number.isSafeInteger(row.revision) || row.revision < 1) {
-    throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0430\u044F \u0440\u0435\u0432\u0438\u0437\u0438\u044F \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u044F.");
-  }
-  let access = null;
-  if (row.access !== null) {
-    const source = object(row.access, ["repository", "tag", "asset", "digest", "bytes"]);
-    if (typeof source.bytes !== "number" || !Number.isSafeInteger(source.bytes) || source.bytes < 1 || source.bytes > MAX_INVITATION_ACCESS_BYTES) {
-      throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u044F.");
-    }
-    access = {
-      repository: matches(source.repository, repository),
-      tag: matches(source.tag, opaqueId),
-      asset: matches(source.asset, /^[a-f0-9]{32}\.access\.json$/),
-      digest: matches(source.digest, hash),
-      bytes: source.bytes
-    };
-  }
-  return {
-    id: matches(row.id, opaqueId),
-    publisher: matches(row.publisher, hash),
-    revision: row.revision,
-    access
-  };
-}
 function parseCatalog(value) {
   if (value && typeof value === "object" && "schema" in value && typeof value.schema === "number" && value.schema > MAX_CATALOG_SCHEMA) {
     throw new CatalogVersionError();
@@ -846,16 +817,11 @@ function parseCatalog(value) {
   if (typeof schema !== "number" || !Number.isInteger(schema) || schema < 1 || schema > MAX_CATALOG_SCHEMA || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 || !Array.isArray(entries) || entries.length > 1e4) throw new Error("\u041D\u0435\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043C\u044B\u0439 \u043A\u0430\u0442\u0430\u043B\u043E\u0433.");
   const parsed = entries.map((entry) => parseCatalogEntry(entry, schema));
   if (new Set(parsed.map((item) => item.id)).size !== parsed.length) throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F.");
-  if (schema >= 10 ? !Array.isArray(invitations) || invitations.length > MAX_CATALOG_INVITATIONS : Object.hasOwn(row, "invitations")) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0438\u043D\u0434\u0435\u043A\u0441 \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0439.");
-  const privateRecords = Array.isArray(invitations) ? invitations.map(parseCatalogInvitation) : [];
-  if (new Set(privateRecords.map((item) => item.id)).size !== privateRecords.length) {
-    throw new Error("\u041F\u043E\u0432\u0442\u043E\u0440\u044F\u044E\u0449\u0438\u0439\u0441\u044F \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u044F.");
-  }
+  if (schema >= 10 ? !Array.isArray(invitations) || invitations.length > 4096 : Object.hasOwn(row, "invitations")) throw new Error("\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0435 \u043F\u043E\u043B\u0435 \u0441\u0442\u0430\u0440\u043E\u0439 \u0441\u0445\u0435\u043C\u044B \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430.");
   return {
     schema,
     sequence,
-    entries: parsed,
-    invitations: privateRecords
+    entries: parsed
   };
 }
 
@@ -883,10 +849,8 @@ function orderedManifest(manifest) {
 var recordLimit = 32 * 1024;
 var catalogLimit = 1e4;
 var domain = "SNAP-CATALOG-PUBLISHER-1\0";
-var invitationDomain = "SNAP-CATALOG-INVITATION-1\0";
 var removalDomain = "SNAP-CATALOG-REMOVE-1\0";
 var recordPath = /^entries\/[a-f0-9]{2}\/[a-f0-9]{64}\.json$/;
-var invitationPath = /^invitations\/[a-f0-9]{2}\/[a-f0-9]{32}\.json$/;
 var revision = /^[a-f0-9]{40}$/;
 var git = (...args) => execFileSync("git", args, {
   encoding: "utf8",
@@ -934,20 +898,8 @@ function proof(decoded, normalize2, payload, publisher) {
   if (key.asymmetricKeyType !== "ed25519" || !verify(null, payload(entry), key, signature)) throw new Error("Invalid publisher signature.");
   return entry;
 }
-function normalizeInvitation(value) {
-  if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype || Object.keys(value).length !== 2 || !("record" in value) || !("namespace" in value) || typeof value.namespace !== "string" || !/^[a-z0-9][a-z0-9-]{0,38}$/.test(value.namespace)) {
-    throw new Error("Expected an opaque invitation record and publisher namespace.");
-  }
-  return { namespace: value.namespace, record: parseCatalogInvitation(value.record) };
-}
-function serializedInvitation(entry) {
-  return Buffer.from(invitationDomain + JSON.stringify(entry));
-}
-function invitationRecordPath(entry) {
-  return `invitations/${entry.id.slice(0, 2)}/${entry.id}.json`;
-}
 function readBlob(commit, file) {
-  if (!revision.test(commit) || !recordPath.test(file) && !invitationPath.test(file)) throw new Error("Invalid revision or record path.");
+  if (!revision.test(commit) || !recordPath.test(file)) throw new Error("Invalid revision or record path.");
   const meta = git("ls-tree", commit, "--", file);
   if (!/^100644 blob [a-f0-9]{40}\t/.test(meta)) throw new Error("Catalog record must be an ordinary file.");
   const ref = `${commit}:${file}`;
@@ -969,9 +921,6 @@ function formattedProof(input, verifyProof, verifyFormatted = verifyProof) {
 function listingProof(input) {
   return proof(input, normalize, serialized, (value) => value.publisher);
 }
-function invitationProof(input) {
-  return proof(input, normalizeInvitation, serializedInvitation, (value) => value.record.publisher);
-}
 function formatListing(input) {
   return formattedProof(input, (record2) => {
     try {
@@ -991,26 +940,6 @@ function readRecord(commit, file) {
     entry,
     contents
   };
-}
-function readInvitation(commit, file) {
-  const contents = readBlob(commit, file);
-  const entry = invitationProof(decodeAuthorJson(contents));
-  if (invitationRecordPath(entry.record) !== file) throw new Error("Invitation path does not match the opaque ID.");
-  return { entry, contents };
-}
-function validateInvitation(base, head, author, kind, file) {
-  const { entry, contents } = readInvitation(head, file);
-  if (entry.namespace !== author) throw new Error("Publisher namespace must match the pull request author.");
-  const { record: record2 } = entry;
-  if (kind === "M") {
-    const previous = readInvitation(base, file).entry;
-    if (previous.namespace !== entry.namespace || previous.record.publisher !== record2.publisher || record2.revision !== previous.record.revision + 1 || isDeepStrictEqual(previous.record.access, record2.access) || record2.access !== null && record2.access.digest === previous.record.access?.digest) {
-      throw new Error("Submit the next invitation revision signed by the registered publisher.");
-    }
-  } else if (record2.revision !== 1 || record2.access === null || catalogFiles(base, "invitations").length >= MAX_CATALOG_INVITATIONS) {
-    throw new Error("Invalid first invitation revision or too many invitation records.");
-  }
-  return { path: file, contents: formattedProof(decodeAuthorJson(contents), invitationProof).formatted.toString("base64") };
 }
 function removalPayload(file, contents) {
   return Buffer.from(removalDomain + file + "\0" + digest(contents));
@@ -1034,10 +963,9 @@ function validate(base, head, author) {
     kind,
     file
   ] = change;
-  if (change.length !== 2 || kind !== "A" && kind !== "M" || !recordPath.test(file ?? "") && !invitationPath.test(file ?? "")) {
+  if (change.length !== 2 || kind !== "A" && kind !== "M" || !recordPath.test(file ?? "")) {
     throw new Error("A submission must add or update exactly one catalog JSON file.");
   }
-  if (invitationPath.test(file)) return validateInvitation(base, head, author.toLowerCase(), kind, file);
   const contents = readBlob(head, file);
   const next = decodeAuthorJson(contents);
   if (kind === "M" && next && typeof next === "object" && "remove" in next) {
@@ -1073,18 +1001,26 @@ function snapshotEntries(commit) {
   const blocked = new Set(catalogFiles(commit, "revocations"));
   return files.filter((file) => !blocked.has(revocationPath(file))).map((file) => readRecord(commit, file).entry).sort((a, b) => a.id.localeCompare(b.id, "en"));
 }
-function signedSnapshot(entries, invitations, sequence, privateKey) {
+function signedSnapshot(entries, sequence, privateKey, revoked) {
   const usesWebp = entries.some(({ image }) => {
     if (!image) return false;
     const files = "default" in image ? Object.values(image) : [image];
     return files.some((file) => file.path.toLowerCase().endsWith(".webp"));
   });
-  const schema = entries.some(({ source }) => Array.isArray(source)) ? CATALOG_MIRROR_SCHEMA : usesWebp ? CATALOG_WEBP_SCHEMA : entries.some((entry) => !isDeepStrictEqual(entry, localizeCatalogEntry(entry))) ? CATALOG_LOCALE_SCHEMA : invitations.length ? 10 : entries.some((entry) => entry.screenshots) ? 9 : entries.some((entry) => entry.installManifest?.sqliteLimits) ? 8 : entries.some((entry) => entry.installManifest?.fileTypeIcons) ? 7 : entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
+  const schema = entries.some(({ source }) => Array.isArray(source)) ? CATALOG_MIRROR_SCHEMA : usesWebp ? CATALOG_WEBP_SCHEMA : entries.some((entry) => !isDeepStrictEqual(entry, localizeCatalogEntry(entry))) ? CATALOG_LOCALE_SCHEMA : revoked ? 10 : entries.some((entry) => entry.screenshots) ? 9 : entries.some((entry) => entry.installManifest?.sqliteLimits) ? 8 : entries.some((entry) => entry.installManifest?.fileTypeIcons) ? 7 : entries.some((entry) => entry.runtime === "hybrid" || entry.installManifest?.rateRequests) ? 6 : entries.some((entry) => entry.installManifest) ? 5 : entries.some((entry) => entry.capabilities.includes("background")) ? 4 : entries.some((entry) => entry.capabilities.includes("internet")) ? 3 : entries.some((entry) => entry.details) ? 2 : 1;
   const index = {
     schema,
     sequence,
     entries,
-    ...schema >= 10 ? { invitations } : {}
+    ...schema >= 10 ? { invitations: revoked ? [
+      // Older clients require the previously published revocation in every snapshot.
+      {
+        id: "004f0ad357a35ce388622da8f7a50fa6",
+        publisher: "b28132c99e3782da48667b136ff5e1d8970b879c16f45020a567c5206005bd38",
+        revision: 3,
+        access: null
+      }
+    ] : [] } : {}
   };
   parseCatalog(index);
   const json = Buffer.from(JSON.stringify(index));
@@ -1115,8 +1051,7 @@ try {
     const original = readFileSync(first);
     if (original.length > recordLimit) throw new Error("Catalog record exceeds 32 KiB.");
     const input = decodeAuthorJson(original);
-    const entry = input && typeof input === "object" && "entry" in input ? input.entry : void 0;
-    const { formatted } = entry && typeof entry === "object" && "record" in entry ? formattedProof(input, invitationProof) : formatListing(input);
+    const { formatted } = formatListing(input);
     if (!original.equals(formatted)) {
       if (second === "--check") throw new Error("Catalog record is not formatted.");
       writeFileSync(first, formatted);
@@ -1140,21 +1075,6 @@ try {
     if (Buffer.byteLength(signed) + 1 > recordLimit) throw new Error("Catalog record exceeds 32 KiB.");
     console.error(expectedPath(entry));
     console.log(signed);
-  } else if (command === "attest-invitation" && first && second && !third) {
-    const input = readFileSync(first);
-    if (input.length > recordLimit) throw new Error("Invitation record exceeds 32 KiB.");
-    const entry = normalizeInvitation(decodeAuthorJson(input));
-    const key = createPrivateKey(readFileSync(second));
-    const publicKey = createPublicKey(key).export({ format: "der", type: "spki" });
-    if (key.asymmetricKeyType !== "ed25519" || entry.record.publisher !== digest(publicKey)) {
-      throw new Error("Publisher fingerprint does not match your Ed25519 key.");
-    }
-    console.error(invitationRecordPath(entry.record));
-    console.log(JSON.stringify({
-      entry,
-      key: publicKey.toString("base64"),
-      signature: sign(null, serializedInvitation(entry), key).toString("base64")
-    }, null, 2));
   } else if (command === "remove" && first && second && third) {
     const { entry, contents } = readRecord(git("rev-parse", "--verify", first + "^{commit}").trim(), second);
     const key = createPrivateKey(readFileSync(third));
@@ -1166,10 +1086,8 @@ try {
     console.log(JSON.stringify(validate(first, second, third)));
   } else if ((command === "snapshot" || command === "snapshot-legacy") && first && second && third) {
     const commit = git("rev-parse", "--verify", first + "^{commit}").trim();
-    const files = catalogFiles(commit, "invitations");
-    if (files.length > MAX_CATALOG_INVITATIONS) throw new Error("Catalog has too many invitation records.");
-    const invitations = files.map((file) => readInvitation(commit, file).entry.record);
     const signedEntries = snapshotEntries(commit);
+    const revoked = catalogFiles(commit, "invitations").includes("invitations/00/004f0ad357a35ce388622da8f7a50fa6.json");
     const entries = command === "snapshot-legacy" ? signedEntries.map((entry) => {
       const { image, ...listing } = localizeCatalogEntry(entry);
       if (Array.isArray(listing.source)) listing.source = listing.source[0];
@@ -1177,8 +1095,8 @@ try {
     }) : signedEntries;
     const privateKey = readFileSync(0);
     const sequence = Number(second);
-    writeFileSync(third, signedSnapshot(entries, invitations, sequence, privateKey), { flag: "wx" });
-  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | attest-invitation <record.json> <publisher.pem> | format <record.json> [--check] | remove <ref> <entry-path> <publisher.pem> | validate <base> <head> <author> | snapshot|snapshot-legacy <ref> <sequence> <output> (catalog key on stdin)");
+    writeFileSync(third, signedSnapshot(entries, sequence, privateKey, revoked), { flag: "wx" });
+  } else throw new Error("Usage: attest <entry.json> <publisher.pem> | format <record.json> [--check] | remove <ref> <entry-path> <publisher.pem> | validate <base> <head> <author> | snapshot|snapshot-legacy <ref> <sequence> <output> (catalog key on stdin)");
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Catalog command failed.");
   process.exitCode = 1;

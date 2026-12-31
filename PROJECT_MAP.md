@@ -34,7 +34,6 @@
 - `scripts/catalog.mjs` — Standalone schema, publisher proof and index tool built from the Snap Core contract.
 - `scripts/pack-app.mjs` — Standalone publisher key generator and signed package builder.
 - `scripts/publish-app.mjs` — Prepares signed catalog records from verified packages and uploads public release assets.
-- `scripts/invite-app.mjs` — Manages local invitations and encrypts, decrypts and uploads invitation-only release assets.
 - `scripts/author-tools.test.mjs` — Isolated publisher preparation, rotation and tamper checks.
 - `scripts/init.mjs` — New and existing project setup.
 - `scripts/starter/` — Generated `snapp.json`, `app.js` and `index.html`.

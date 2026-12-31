@@ -27,7 +27,7 @@ and handle denial and revocation. A declaration alone does not grant access.
 - [Build a new app](start.md) or [adapt an existing project](migrate.md).
 - [Design dialogs and collect form data](dialogs.md). [Test native windows](test.md#schema-2).
 - [Launch a workspace from a tool](publish.md#external-workspace-launch) or [test a signed package](test.md).
-- [Sign and publish](publish.md#publish-a-listing), [configure mirrors](publish.md#package-mirrors) or [share encrypted invitations](publish.md#test-encrypted-invitations).
+- [Sign and publish](publish.md#publish-a-listing), [configure mirrors](publish.md#package-mirrors) or [share a GitHub release](publish.md#share-a-github-release).
 
 ## Compatibility
 

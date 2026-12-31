@@ -27,7 +27,6 @@ and Node.js 22.12 or newer. With Git available, run `npm install -g github:coldf
 - [Run a workspace and test signed updates](docs/publish.md#run-a-development-workspace)
 - [Test a signed app in a disposable profile](docs/test.md)
 - [Install and run the author CLI](docs/publish.md#author-cli)
-- [Create and revoke invitations](docs/publish.md#test-encrypted-invitations)
 - [App API 1](docs/sdk/v1.md)
 - [Request an SDK capability](docs/publish.md#request-an-sdk-capability)
 - [Report a catalog listing](https://github.com/coldfeudal/snap-core-apps/issues/new?template=catalog-report.yml)

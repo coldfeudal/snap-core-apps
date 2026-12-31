@@ -14,7 +14,6 @@
     "scripts/snapp.mjs",
     "scripts/pack-app.mjs",
     "scripts/publish-app.mjs",
-    "scripts/invite-app.mjs",
     "scripts/catalog.mjs",
     "docs/publish.md",
     "scripts/init.mjs",
@@ -28,7 +27,6 @@
     "snapp": "node scripts/snapp.mjs",
     "pack-app": "node scripts/pack-app.mjs",
     "publish-app": "node scripts/publish-app.mjs",
-    "invite-app": "node scripts/invite-app.mjs",
     "catalog": "node scripts/catalog.mjs",
     "test": "node --test scripts/author-tools.test.mjs scripts/project.test.mjs"
   },

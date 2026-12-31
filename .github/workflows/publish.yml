@@ -36,7 +36,7 @@ jobs:
           read_main() {
             git fetch --no-tags --no-recurse-submodules --depth=1 --filter=blob:none origin refs/heads/main
             commit="$(git rev-parse FETCH_HEAD)"
-            tree="$(git ls-tree "$commit" -- entries invitations revocations scripts/catalog.mjs | git hash-object --stdin)"
+            tree="$(git ls-tree "$commit" -- entries revocations scripts/catalog.mjs | git hash-object --stdin)"
           }
           read_main
           if latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --include)"; then
@@ -69,7 +69,7 @@ jobs:
           elif [[ "$latest" != HTTP/*' 404 '* ]]; then
             exit 1
           fi
-          git sparse-checkout set --cone entries invitations revocations examples scripts docs
+          git sparse-checkout set --cone entries revocations examples scripts docs
           git checkout --detach "$commit"
           printf 'commit=%s\ntree=%s\n' "$commit" "$tree" >>"$GITHUB_OUTPUT"
 

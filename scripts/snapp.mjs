@@ -24,19 +24,6 @@ const groups = [
     ],
   },
   {
-    name: "invite", description: "Manage encrypted distribution and invitations", script: "invite-app.mjs",
-    operations: [
-      ["init", "Create private invitation state", ["state.snapp-invites.json", "app.snapp"]],
-      ["issue", "Issue an invitation", ["state.snapp-invites.json", "label"]],
-      ["export", "Export an invitation file", ["state.snapp-invites.json", "label", "recipient.snapp-invite"]],
-      ["revoke", "Revoke an invitation for future encryption", ["state.snapp-invites.json", "label"]],
-      ["encrypt", "Encrypt a signed release", ["state.snapp-invites.json", "app.snapp", "publisher.pem", "new-output-directory"]],
-      ["encrypt-listing", "Encrypt a signed release and its listing", ["state.snapp-invites.json", "app.snapp", "publisher.pem", "new-output-directory", "listing.json"]],
-      ["decrypt", "Decrypt a release to a signed package", ["recipient.snapp-invite", "access.json", "output.snapp"]],
-      ["upload", "Upload encrypted files to an existing GitHub Release", ["access.json", "owner/repo", "existing-tag"]],
-    ],
-  },
-  {
     name: "catalog", description: "Sign catalog entries and withdrawal requests", script: "catalog.mjs",
     operations: [
       ["attest", "Sign an entry and print its catalog record", ["entry.json", "publisher.pem"]],
