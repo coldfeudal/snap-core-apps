@@ -7,19 +7,19 @@ and handle denial and revocation. A declaration alone does not grant access.
 
 | Task | Contract |
 | --- | --- |
-| Manifest, permissions and grants | [`AppManifest`](sdk/v1.d.ts#L266) · [`requestPermission`](sdk/v1.d.ts#L547) |
-| Startup, shutdown, localization and timers | [`launchReason`](sdk/v1.d.ts#L506) · [`onBeforeStop`](sdk/v1.d.ts#L458) · [`translations`](sdk/v1.d.ts#L488) · [`timers`](sdk/v1.d.ts#L499) |
-| Windows, focus, child views, popups and menus | [`windows`](sdk/v1.d.ts#L662) · [`popup`](sdk/v1.d.ts#L648) · [`dropdown`](sdk/v1.d.ts#L693) |
-| Messages and forms | [`alert`](sdk/v1.d.ts#L526) · [`dialog`](sdk/v1.d.ts#L534) · [`dialogForm`](sdk/v1.d.ts#L540) |
-| Notifications and action callbacks | [`call`](sdk/v1.d.ts#L521) · [`onNotificationAction`](sdk/v1.d.ts#L951) |
-| Tray, taskbar, sleep and process information | [`tray`](sdk/v1.d.ts#L628) · [`taskbar`](sdk/v1.d.ts#L637) · [`power`](sdk/v1.d.ts#L619) · [`processes`](sdk/v1.d.ts#L579) |
-| Clipboard, browser links, file types and protocols | [`desktop`](sdk/v1.d.ts#L553) · [`shortcuts`](sdk/v1.d.ts#L785) · [`fileAssociations`](sdk/v1.d.ts#L799) · [`protocols`](sdk/v1.d.ts#L808) |
-| Private storage, file pickers and grants | [`data`](sdk/v1.d.ts#L705) · [`files`](sdk/v1.d.ts#L854) |
-| SQLite and remote database profiles | [`database`](sdk/v1.d.ts#L747) · [`remoteDatabases`](sdk/v1.d.ts#L748) · [`postgres`](sdk/v1.d.ts#L753) · [`mysql`](sdk/v1.d.ts#L762) · [`mongodb`](sdk/v1.d.ts#L766) |
-| Network requests and local servers | [`internet`](sdk/v1.d.ts#L819) · [`localServer`](sdk/v1.d.ts#L770) |
-| System traffic and VPN adapters | [`tunnel`](sdk/v1.d.ts#L467) · [`wireGuard`](sdk/v1.d.ts#L474) · [`sstp`](sdk/v1.d.ts#L481) |
-| Isolated processes, backend calls and server actions | [`runtime`](sdk/v1.d.ts#L719) · [`backend`](sdk/v1.d.ts#L508) · [`fetchAction`](sdk/v1.d.ts#L460) |
-| Background scheduling and worker API | [`background`](sdk/v1.d.ts#L548) · [`snapBackground`](sdk/v1.d.ts#L963) |
+| Manifest, permissions and grants | [`AppManifest`](sdk/v1.d.ts#L266) · [`requestPermission`](sdk/v1.d.ts#L548) |
+| Startup, shutdown, localization and timers | [`launchReason`](sdk/v1.d.ts#L507) · [`onBeforeStop`](sdk/v1.d.ts#L459) · [`translations`](sdk/v1.d.ts#L489) · [`timers`](sdk/v1.d.ts#L500) |
+| Windows, focus, child views, popups and menus | [`windows`](sdk/v1.d.ts#L662) · [`popup`](sdk/v1.d.ts#L649) · [`dropdown`](sdk/v1.d.ts#L693) |
+| Messages and forms | [`alert`](sdk/v1.d.ts#L527) · [`dialog`](sdk/v1.d.ts#L535) · [`dialogForm`](sdk/v1.d.ts#L541) |
+| Notifications and action callbacks | [`call`](sdk/v1.d.ts#L522) · [`onNotificationAction`](sdk/v1.d.ts#L971) |
+| Tray, taskbar, sleep and process information | [`tray`](sdk/v1.d.ts#L628) · [`taskbar`](sdk/v1.d.ts#L637) · [`power`](sdk/v1.d.ts#L619) · [`processes`](sdk/v1.d.ts#L580) |
+| Clipboard, browser links, file types and protocols | [`desktop`](sdk/v1.d.ts#L554) · [`shortcuts`](sdk/v1.d.ts#L804) · [`fileAssociations`](sdk/v1.d.ts#L819) · [`protocols`](sdk/v1.d.ts#L828) |
+| Private storage, file pickers and grants | [`data`](sdk/v1.d.ts#L706) · [`files`](sdk/v1.d.ts#L873) |
+| SQLite and remote database profiles | [`database`](sdk/v1.d.ts#L767) · [`remoteDatabases`](sdk/v1.d.ts#L768) · [`postgres`](sdk/v1.d.ts#L773) · [`mysql`](sdk/v1.d.ts#L782) · [`mongodb`](sdk/v1.d.ts#L786) |
+| Network requests and local servers | [`internet`](sdk/v1.d.ts#L838) · [`localServer`](sdk/v1.d.ts#L790) |
+| System traffic and VPN adapters | [`tunnel`](sdk/v1.d.ts#L468) · [`wireGuard`](sdk/v1.d.ts#L475) · [`sstp`](sdk/v1.d.ts#L482) |
+| Isolated processes, backend calls and server actions | [`runtime`](sdk/v1.d.ts#L719) · [`backend`](sdk/v1.d.ts#L508) · [`fetchAction`](sdk/v1.d.ts#L461) |
+| Background scheduling and worker API | [`background`](sdk/v1.d.ts#L549) · [`snapBackground`](sdk/v1.d.ts#L983) |
 
 ## Integration guides
 
@@ -57,6 +57,27 @@ When a program needs canonical paths (e.g. Java `Path.toRealPath()`), use
 `runtime.start(id, "tools", "bin/java.exe", work, ["-jar", "../runtime/app.jar"], { canonicalPaths: true })`.
 This reserves a temporary Windows drive visible in the user session. Launch
 fails if no letter is available. Use relative paths across runs.
+
+On Windows, start with `{ network: true }` from a focused window. This
+requires the matching supervisor in `%ProgramFiles%\Snap Core Runtime`,
+user consent and Windows elevation. Missing prerequisites fail launch.
+Keep the start promise for exit. While the job runs, call
+`runtime.requestDestination(id, { address: "10.1.1.5", port: 443, protocol: "tcp" })`
+for one numeric IP, port and transport (TCP or UDP, up to 64 per job).
+Allow background job prompts only with the additional declared and granted
+`native-network-unfocused` permission.
+
+For all outbound TCP/UDP ports, declare the desired entries in
+`"nativeNetworkScopes": ["internet", "local-network"]`. Internet covers public
+addresses and LAN covers RFC 1918 and IPv6 unique local addresses.
+`runtime.requestNetwork(id, "internet", true)` requests a foreground decision
+for both the current job and the installed app's network broker. The broker
+also requires `capabilities: ["internet"]` or `localNetworkOrigins: ["*"]` for
+LAN. Read the independent `{ app, job }` results. Omit the last argument to
+request only job access (`app` then returns false). Handle rejection or
+false when access is unavailable. App approval lasts for the session.
+Job approvals cover its descendants, expire on exit and never transfer to a
+reused ID. Revoking job access stops the entire job.
 
 ## Compatibility
 
