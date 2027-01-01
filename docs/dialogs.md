@@ -69,4 +69,4 @@ tags and eight nesting levels. Frame height is 80–320 px (default 190).
 Resolve `cssFile` relative to the package root (UTF-8, up to 64 KiB).
 It applies before inline CSS inside the frame. Scripts, remote resources,
 links, file inputs and form destinations are blocked. Use field blocks
-for interactive Vibrant components. See [`AppDialogRequest`](sdk/v1.d.ts#L327).
+for interactive Vibrant components. See [`AppDialogRequest`](sdk/v1.md#appdialogrequest).

@@ -7,19 +7,19 @@ and handle denial and revocation. A declaration alone does not grant access.
 
 | Task | Contract |
 | --- | --- |
-| Manifest, permissions and grants | [`AppManifest`](sdk/v1.d.ts#L267) · [`requestPermission`](sdk/v1.d.ts#L551) |
-| Startup, shutdown, localization and timers | [`launchReason`](sdk/v1.d.ts#L510) · [`onBeforeStop`](sdk/v1.d.ts#L462) · [`translations`](sdk/v1.d.ts#L492) · [`timers`](sdk/v1.d.ts#L503) |
-| Windows, focus, child views, popups and menus | [`windows`](sdk/v1.d.ts#L676) · [`popup`](sdk/v1.d.ts#L652) · [`dropdown`](sdk/v1.d.ts#L707) |
-| Messages and forms | [`alert`](sdk/v1.d.ts#L530) · [`dialog`](sdk/v1.d.ts#L538) · [`dialogForm`](sdk/v1.d.ts#L544) |
-| Notifications and action callbacks | [`call`](sdk/v1.d.ts#L525) · [`onNotificationAction`](sdk/v1.d.ts#L993) |
-| Tray, taskbar, sleep and process information | [`tray`](sdk/v1.d.ts#L631) · [`taskbar`](sdk/v1.d.ts#L640) · [`power`](sdk/v1.d.ts#L622) · [`processes`](sdk/v1.d.ts#L583) |
-| Clipboard, browser links, file types and protocols | [`desktop`](sdk/v1.d.ts#L557) · [`shortcuts`](sdk/v1.d.ts#L827) · [`fileAssociations`](sdk/v1.d.ts#L841) · [`protocols`](sdk/v1.d.ts#L850) |
-| Private storage, file pickers and grants | [`data`](sdk/v1.d.ts#L719) · [`files`](sdk/v1.d.ts#L896) |
-| SQLite and remote database profiles | [`database`](sdk/v1.d.ts#L789) · [`remoteDatabases`](sdk/v1.d.ts#L790) · [`postgres`](sdk/v1.d.ts#L795) · [`mysql`](sdk/v1.d.ts#L804) · [`mongodb`](sdk/v1.d.ts#L808) |
-| Network requests and local servers | [`internet`](sdk/v1.d.ts#L861) · [`localServer`](sdk/v1.d.ts#L812) |
-| System traffic and VPN adapters | [`tunnel`](sdk/v1.d.ts#L471) · [`wireGuard`](sdk/v1.d.ts#L478) · [`sstp`](sdk/v1.d.ts#L485) |
-| Isolated processes, backend calls and server actions | [`runtime`](sdk/v1.d.ts#L734) · [`backend`](sdk/v1.d.ts#L511) · [`fetchAction`](sdk/v1.d.ts#L464) |
-| Background scheduling and worker API | [`background`](sdk/v1.d.ts#L552) · [`snapBackground`](sdk/v1.d.ts#L1005) |
+| Manifest, permissions and grants | [`AppManifest`](sdk/v1.md#appmanifest) · [`requestPermission`](sdk/v1.md#snapapprequestpermission) |
+| Startup, shutdown, localization and timers | [`launchReason`](sdk/v1.md#snapapplaunchreason) · [`onBeforeStop`](sdk/v1.md#snapapponbeforestop) · [`translations`](sdk/v1.md#snapapptranslations) · [`timers`](sdk/v1.md#snapapptimers) |
+| Windows, focus, child views, popups and menus | [`windows`](sdk/v1.md#snapappwindows) · [`popup`](sdk/v1.md#snapapppopup) · [`dropdown`](sdk/v1.md#snapappdropdown) |
+| Messages and forms | [`alert`](sdk/v1.md#snapappalert) · [`dialog`](sdk/v1.md#snapappdialog) · [`dialogForm`](sdk/v1.md#snapappdialogform) |
+| Notifications and action callbacks | [`call`](sdk/v1.md#snapappcall) · [`onNotificationAction`](sdk/v1.md#snapapponnotificationaction) |
+| Tray, taskbar, sleep and process information | [`tray`](sdk/v1.md#snapapptray) · [`taskbar`](sdk/v1.md#snapapptaskbar) · [`power`](sdk/v1.md#snapapppower) · [`processes`](sdk/v1.md#snapappprocesses) |
+| Clipboard, browser links, file types and protocols | [`desktop`](sdk/v1.md#snapappdesktop) · [`shortcuts`](sdk/v1.md#snapappshortcuts) · [`fileAssociations`](sdk/v1.md#snapappfileassociations) · [`protocols`](sdk/v1.md#snapappprotocols) |
+| Private storage, file pickers and grants | [`data`](sdk/v1.md#snapappdata) · [`files`](sdk/v1.md#snapappfiles) |
+| SQLite and remote database profiles | [`database`](sdk/v1.md#snapappdatabase) · [`remoteDatabases`](sdk/v1.md#snapappremotedatabases) · [`postgres`](sdk/v1.md#snapapppostgres) · [`mysql`](sdk/v1.md#snapappmysql) · [`mongodb`](sdk/v1.md#snapappmongodb) |
+| Network requests and local servers | [`internet`](sdk/v1.md#snapappinternet) · [`localServer`](sdk/v1.md#snapapplocalserver) |
+| System traffic and VPN adapters | [`tunnel`](sdk/v1.md#snapapptunnel) · [`wireGuard`](sdk/v1.md#snapappwireguard) · [`sstp`](sdk/v1.md#snapappsstp) |
+| Isolated processes, backend calls and server actions | [`runtime`](sdk/v1.md#snapappruntime) · [`backend`](sdk/v1.md#snapappbackend) · [`fetchAction`](sdk/v1.md#snapappfetchaction) |
+| Background scheduling and worker API | [`background`](sdk/v1.md#snapappbackground) · [`snapBackground`](sdk/v1.md#snapbackground) |
 
 ## Integration guides
 
