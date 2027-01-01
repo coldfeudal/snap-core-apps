@@ -119,6 +119,7 @@ export type AppFolderListing = {
         kind: "file" | "directory";
     }>;
     truncated: boolean;
+    nextOffset?: number;
 };
 
 declare const buttonVariants: readonly ["primary", "secondary", "ghost"];
@@ -454,6 +455,8 @@ export interface DropdownRequest {
     };
 }
 
+type RuntimeConsumer = (chunk: Uint8Array) => void | Promise<void>;
+
 declare const snapApp: {
     /** Return a promise only when cleanup needs time. The maximum includes response time. */
     onBeforeStop: (handler: (reason: "stop" | "update" | "remove", seconds: number) => void | Promise<void>) => (() => void);
@@ -717,6 +720,7 @@ declare const snapApp: {
         /** Return the total allowance for records and private SQLite, in bytes. */
         quota: () => Promise<number>;
         /** Request an increase from the focused main window. The user approves the new total in bytes. */
+        /** Ask the focused app's user to raise its private storage quota. Use a whole byte count above 5,000,000. */
         requestQuota: (bytes: number) => Promise<boolean>;
         get(key: string): Promise<string | null>;
         set(key: string, value: string): Promise<void>;
@@ -745,13 +749,21 @@ declare const snapApp: {
         linkIf: (source: string, path: string, expectedDigest: string | null) => Promise<boolean>;
         /** Remove one file or subtree. */
         remove: (path: string) => Promise<boolean>;
-        /** Run an EXE, BAT, CMD or PS1 in separate runtime and work trees. canonicalPaths reserves a temporary drive letter for the job. */
+        /** Check before relying on live logs on older hosts. */
+        supportsOutputStream: true;
+        /** Run in separate runtime and work trees. Await onOutput for backpressure.
+         * output is the first 256 KiB. outputTail holds up to the last 256 KiB after that prefix.
+         * outputBytes counts the full merged stream. Use onOutput for a complete log. */
         start: (id: string, runtime: string, image: string, work: string, args?: string[], options?: {
             canonicalPaths?: boolean;
             network?: boolean;
+            onOutput?: RuntimeConsumer;
         }) => Promise<{
             exitCode: number;
             output: Uint8Array;
+            outputBytes: number;
+            outputTruncated: boolean;
+            outputTail: Uint8Array;
             storage: {
                 persistentBytes: number;
                 temporaryRuntimeBytes: number;
@@ -863,7 +875,7 @@ declare const snapApp: {
         waitDownload: (id: string) => Promise<AppDownload>;
         /** Start a POST, PUT or PATCH with explicitly scoped headers. Redirects are returned as responses. */
         openScopedUpload: (url: string, method: "POST" | "PUT" | "PATCH", size: number, headers: AppHttpHeaders, contentType?: string, profile?: string, mode?: AppHttpTransferMode) => Promise<string>;
-        /** Start a POST, PUT or PATCH with a known body size of up to 64 MiB. The mode applies to writes and response reads. Returns a transfer ID. Core does not follow upload redirects. */
+        /** Start a POST, PUT or PATCH with a known, safe integer byte count. The mode applies to writes and response reads. Returns a transfer ID. Core does not follow upload redirects. */
         openUpload(url: string, method: "POST" | "PUT" | "PATCH", size: number, contentType?: string, profile?: string, mode?: AppHttpTransferMode): Promise<string>;
         /** Await each write. The transfer mode limits chunks to 512 KiB in bulk mode or 64 KiB in low-latency mode. The optional bulk flag overrides the mode for this call. False means the server already replied. */
         write(id: string, chunk: Uint8Array, bulk?: boolean): Promise<boolean>;
@@ -950,8 +962,8 @@ declare const snapApp: {
          * Returns a grant ID, or null on dismissal or throttling. Pass the ID to close() to release it.
          */
         requestFilesystemRead(): Promise<string | null>;
-        /** List a directory by absolute Windows drive path using a filesystem read grant. Scans at most 129 entries. */
-        listFilesystem(id: string, directory: string): Promise<AppFolderListing>;
+        /** List a directory by absolute Windows drive path using a filesystem read grant. Pass nextOffset while truncated. */
+        listFilesystem(id: string, directory: string, offset?: number): Promise<AppFolderListing>;
         /** Read up to 64 KiB from an absolute Windows drive path using a filesystem read grant. */
         readFilesystem(id: string, filename: string, offset: number, length: number): Promise<Uint8Array>;
         /**
@@ -971,9 +983,9 @@ declare const snapApp: {
         } | null>;
         /**
          * List regular files and directories under the selected folder. Use slash-separated paths.
-         * An empty path lists the root. Scans at most 128 entries plus one to detect truncation.
+         * An empty path lists the root. Pass nextOffset while truncated. Enumeration order can change during edits.
          */
-        listFolder(id: string, relative?: string): Promise<AppFolderListing>;
+        listFolder(id: string, relative?: string, offset?: number): Promise<AppFolderListing>;
         /** Read up to 64 KiB from a file at a slash-separated relative path. One folder operation at a time. */
         readInFolder(id: string, relative: string, offset: number, length: number): Promise<Uint8Array>;
     };

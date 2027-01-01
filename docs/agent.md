@@ -4,7 +4,9 @@ Write catalog pull request titles and descriptions in English. Keep the app name
 and localized listing text in their original languages. See [publication](publish.md#publish-a-listing).
 
 Check the [capability index](capabilities.md) before choosing an API.
-Follow the method link for its signature and review the matching grant.
+Follow the method link for its signature and check the
+[SDK limits and grants](capabilities.md#sdk-limits-and-grants) before provisioning
+resources or choosing a transfer strategy.
 Check optional methods on the target Core build.
 
 Choose [New app](start.md) or [Existing project](migrate.md). The public CLI and

@@ -1,6 +1,6 @@
 {
   "name": "@coldfeudal/snap-app-sdk",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "private": true,
   "type": "module",
   "types": "./index.d.ts",
