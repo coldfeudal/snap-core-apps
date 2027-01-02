@@ -102,13 +102,9 @@ Keys contain lowercase letters, digits, underscores or hyphens, start with
 a letter or digit, and contain at most 63 characters. The user can keep or
 delete app data when uninstalling.
 
-### Request more private storage
-
-For apps that need more than the default 5 MB of private storage, set
-`storageBytes` in `snapp.json` to the requested total in bytes, above
-5,000,000 and up to 128,000,000. The user can decline the increase and
-still install the app. A focused main window can read the limit with
-`snapApp.data.quota()` and ask again with `snapApp.data.requestQuota(bytes)`.
+Private app storage has no aggregate Core disk quota. Handle disk exhaustion.
+Older manifests may include `storageBytes` for compatibility with earlier Core
+versions. Current Core accepts the field without changing storage behavior.
 
 ### Request a tray icon or sleep blocker
 
@@ -594,6 +590,13 @@ If upload fails, verify what GitHub received before retrying or submitting
 the prepared record. Copy that one record into your catalog fork and open a
 PR. An update uses a higher package version, a fresh staging directory and
 the same app ID, publisher key and catalog record path.
+
+## Share a catalog app
+
+Use `snapp://app/<id>` to open a catalog listing,
+`snapp://install/<id>` to open its install review, or
+`snapp://run/<id>` to launch it or offer installation if needed.
+Core also accepts existing links in the `snapp://action-id` format.
 
 ## Share a GitHub release
 

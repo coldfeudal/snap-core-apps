@@ -52,15 +52,38 @@ detect `typeof snapApp.popup.openTracked === "function"` and fall back to
 ## Isolated processes and storage
 
 Declare `native-runtime` and check `runtime.access()` before provisioning.
-Choose a read-only runtime and a distinct writable root for each process.
+For direct Windows NTFS access check [createRoot](sdk/v1.md#snapappruntime)
+and ensure enough disk space for the files you write. Core grants the job
+access to the selected folders and enforces the app's runtime permission. Pass
+`{ roots: [] }` to `start` with the engine and work folder IDs. Start an EXE
+or use the system interpreter for BAT, CMD or PS1. For PowerShell, pass
+explicit working paths using `@root(work-id)/relative-path`. Share seeded read-only roots across jobs. Each writer
+needs an exclusive folder. See [SDK provisioning](sdk/v1.md#snapappruntime).
+
+For managed storage choose a read-only runtime and a distinct writable root for each process.
 `runtime.link()` shares immutable objects within one app's store. Each
 committed digest counts once. Use `runtime.linkIf()` with `null` to seed a
 missing name or an old digest to replace a known shared revision. A modified
 destination stays intact. A write publishes new bytes for its destination.
-Each job gets a private writable work tree. Its read-only runtime view shares
-verified objects where the filesystem supports hard links and keeps them
-available while the job runs. The launch result reports committed bytes and
-initial temporary copy costs separately.
+For large trees check `runtime.beginImport` first. Pass a root and up to
+50,000 relative `{ path, hash, size }` entries (lowercase SHA-256, bytes).
+The manifest replaces **all** names under that root. Keep saves separate.
+A null `id` skips unchanged trees. Otherwise send each `missing` digest
+once via `stage(id, hash, offset, bytes)` in order from zero (1 MiB per
+chunk, one empty chunk for empty files), then `publish(id)` even for an
+empty missing list. Call `discard(id)` to cancel. One import per profile
+reserves missing bytes alongside committed data. Invalid content, a conflicting
+edit or grant withdrawal prevents publication. Retry with a fresh manifest.
+
+Windows shares verified read-only runtime files through hard links when possible.
+By default Core copies work and imports it on normal exit. For large saves
+check `runtime.removeInstance` before passing `{ instance: "alpha" }` to
+`start`. Older hosts ignore unknown options. Work seeds a profile-private folder
+once. Subsequent launches write there directly, including on cancellation.
+Use relative paths, atomic saves and different IDs for concurrent jobs
+(`INSTANCE_BUSY`). Call `await runtime.removeInstance("alpha")` to delete a
+stopped instance. Managed file methods still target the seed. Revoking native-runtime stops jobs. Storage
+results describe the managed index and launch copies only.
 
 When a program needs canonical paths (e.g. Java `Path.toRealPath()`), use
 `runtime.start(id, "tools", "bin/java.exe", work, ["-jar", "../runtime/app.jar"], { canonicalPaths: true })`.
@@ -94,10 +117,10 @@ reused ID. Revoking job access stops the entire job.
 | --- | --- |
 | Isolated launch | Windows enforces the quoted command line size. Handle `COMMAND_LINE_TOO_LONG` and use a response file if the tool supports it. At most 16 jobs share Core. On `RUNTIME_BUSY`, wait for a job to finish before retrying. |
 | Process logs | Check `runtime.supportsOutputStream`, then pass `onOutput(bytes)` to `runtime.start()` to receive merged stdout and stderr. Core awaits each callback. Persist your own logs if needed. Rejection stops the job. The result carries a 256 KiB prefix, up to 256 KiB of tail outside that prefix, and the total byte count. |
-| Runtime storage | Use 1 MiB chunks. Index bounds are 50,000 entries and 64 MiB. Budget writable data through the private storage grant. |
-| Private data | `data.quota()` reports the aggregate allowance. Suggest up to 128,000,000 bytes in the manifest or call `data.requestQuota(bytes)` from the focused app to seek user approval for a higher whole-byte total. The user can set or remove the quota in app settings. `data` records hold up to 1 MiB each, with up to 128 records. |
+| Runtime storage | Use 1 MiB chunks. Index bounds are 50,000 entries and 64 MiB. Handle OS write failures. |
+| Private data | Core has no aggregate disk quota. The legacy `data.quota()` returns `Infinity` on unmetered Core. Handle OS write failures. `data` records hold up to 1 MiB each, with up to 128 records. |
 | Files | `listFolder` and `listFilesystem` return 128-entry pages. Pass `nextOffset` while `truncated` is true. Folder changes can reorder entries. Granted files can be read in chunks of up to 64 KiB. File export and replacement accept one 64 KiB payload. |
-| SQLite | Local results have up to 128 rows or 256 KiB. Page queries with a stable order and key. The user can adjust the aggregate or per-database storage cap. The private storage allowance and SQLite's page limit still apply. |
+| SQLite | Local results have up to 128 rows or 256 KiB. Page queries with a stable order and key. The user can adjust the aggregate or per-database storage cap. SQLite enforces its page limit. |
 | HTTP | Stream with 64 KiB or 512 KiB chunks, depending on transfer mode. Uploads require a known safe-integer length. Core releases transfers after two idle minutes. Each app has four shared HTTP and WebSocket slots, with 32 across Core. |
 | Prompts and windows | Declare the capability and get the appropriate grant. Where a frequency limit is configurable, the user can raise or remove it. Concurrent windows and open dialogs have separate host bounds. |
 | Clipboard | Text accepts up to 64 KiB of UTF-8. PNG accepts up to 4 MiB and 2048 × 2048 pixels. Use file access for larger content. |
